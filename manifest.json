@@ -8,6 +8,14 @@
     "owner": "Br3vK1",
     "versions": [
       {
+        "version": "1.0.4.0",
+        "changelog": "Edit achievements and label colors in plugin settings. Earn five new rewards for written reviews. Recover missing movie and series titles, years and posters with an optional server-side TMDB credential. Preserves existing unlocks and preroll exclusions. Requires Jellyfin 12. Live server testing pending.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Br3vK1/beeflix-profiles/releases/download/v1.0.4.0/BeeFlixProfiles-jellyfin12.zip",
+        "checksum": "3d17f65a8dddb0e776bd85b5e9671fb2",
+        "timestamp": "2026-12-29T14:10:36.315Z"
+      },
+      {
         "version": "1.0.3.0",
         "changelog": "Exclude Projectionist prerolls from watched movie counts, achievement progress, profile and community activity, and profile artwork. Existing achievement unlocks and Jellyfin playback data are preserved. Requires Jellyfin 12. Build and simulated UI checks passed. Live playback testing is pending.",
         "targetAbi": "12.0.0.0",
