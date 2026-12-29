@@ -1456,6 +1456,16 @@
   };
   document.addEventListener('click', onDocumentClick);
   document.addEventListener('keydown', onDocumentKeydown);
+  // Jellyfin can reuse an existing Plugin Pages view between Activity visits.
+  function onActivityProfileLink() {
+    const parts = getHashParts();
+    if (!pageRoot.isConnected || parts.params.get('pageUrl') !== '/BeeFlixProfiles/page') return;
+    const target = normalizeId(requestedProfileId());
+    if (!target || normalizeId(selectedMember?.userId) === target) return;
+    const member = members.find(m => normalizeId(m.userId) === target);
+    if (member) selectMember(member, {updateUrl:false});
+  }
+  window.addEventListener('hashchange', onActivityProfileLink);
   instanceMap.set(pageRoot, {
     status,
     profileContainer,
@@ -1464,6 +1474,7 @@
     cleanup: () => {
       document.removeEventListener('click', onDocumentClick);
       document.removeEventListener('keydown', onDocumentKeydown);
+      window.removeEventListener('hashchange', onActivityProfileLink);
       pageVisibilityObserver.disconnect();
       window.removeEventListener('hashchange', syncBeeFlixHeaderState);
       document.body.classList.remove('bf-beeflix-page-active', 'bf-beeflix-profile-active');
