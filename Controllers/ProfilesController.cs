@@ -16,7 +16,7 @@ namespace BeeFlix.Profiles.Controllers;
 [ApiController]
 [Authorize]
 [Route("BeeFlixProfiles")]
-public sealed class ProfilesController : ControllerBase
+public sealed partial class ProfilesController : ControllerBase
 {
     private readonly IServiceProvider _services;
     private readonly IUserManager _users;
@@ -226,7 +226,7 @@ public sealed class ProfilesController : ControllerBase
 
         try
         {
-            return Ok(_achievements.GetAchievements(targetUser));
+            return Ok(_achievements.GetAchievements(targetUser, WrittenReviews(targetUser.Id)));
         }
         catch (Exception ex)
         {
@@ -250,7 +250,7 @@ public sealed class ProfilesController : ControllerBase
 
         try
         {
-            _achievements.GetAchievements(target);
+            _achievements.GetAchievements(target, WrittenReviews(target.Id));
             var unlockedIds = Plugin.Instance.Configuration.AchievementUnlocks
                 .Where(item => string.Equals(item.UserId, targetId.ToString("N"), StringComparison.OrdinalIgnoreCase))
                 .Select(item => item.AchievementId)
@@ -296,7 +296,7 @@ public sealed class ProfilesController : ControllerBase
 
         try
         {
-            _achievements.GetAchievements(viewer);
+            _achievements.GetAchievements(viewer, WrittenReviews(viewer.Id));
             var configuration = Plugin.Instance.Configuration;
             configuration.EquippedRewards ??= [];
             if (reward.Id != RewardCatalog.DefaultId)
@@ -358,7 +358,7 @@ public sealed class ProfilesController : ControllerBase
     }
 
     [HttpGet("users/{userId}/reviews")]
-    public IActionResult GetUserReviews(string userId, [FromQuery] int limit = 50, [FromQuery] int offset = 0)
+    public async Task<IActionResult> GetUserReviews(string userId, [FromQuery] int limit = 50, [FromQuery] int offset = 0)
     {
         if (Plugin.Instance is null || !Plugin.Instance.Configuration.Enabled) return NotFound();
         if (!Guid.TryParse(userId, out var targetId)) return BadRequest(new { message = "Invalid user id." });
@@ -440,25 +440,29 @@ public sealed class ProfilesController : ControllerBase
             // needlessly huge provider-ID query. Enhanced remains the source of truth.
             var mediaByTmdb = ResolveMediaTitles(pageRows);
 
-            var page = pageRows.Select(review =>
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted);
+            timeout.CancelAfter(TimeSpan.FromSeconds(6));
+            var page = await Task.WhenAll(pageRows.Select(async review =>
             {
                 var isShow = IsShowType(review.mediaType);
                 mediaByTmdb.TryGetValue((review.tmdbId ?? string.Empty, isShow), out var media);
+                var meta = await ReviewMetadata.Resolve(review.tmdbId,isShow,media.Name,media.ProductionYear,timeout.Token);
                 return new
                 {
                     review.userId,
                     review.userName,
                     review.tmdbId,
                     review.mediaType,
-                    title = media.Name,
+                    title = media.Name ?? meta?.Title,
+                    posterPath = meta?.Poster,
                     jellyfinItemId = media.Id == Guid.Empty ? null : media.Id.ToString("N"),
-                    year = media.ProductionYear,
+                    year = media.ProductionYear ?? meta?.Year,
                     content = review.content,
                     rating = review.rating,
                     createdAt = review.createdAt,
                     updatedAt = review.updatedAt
                 };
-            }).ToArray();
+            }));
             return Ok(new { userId = targetId.ToString("N"), total = rows.Count, limit, offset, stats, reviews = page });
         }
         catch (Exception ex)

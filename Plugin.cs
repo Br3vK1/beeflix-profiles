@@ -8,12 +8,17 @@ namespace BeeFlix.Profiles;
 
 public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
-    public Plugin(IApplicationPaths paths, IXmlSerializer xmlSerializer) : base(paths, xmlSerializer) => Instance = this;
+    public Plugin(IApplicationPaths paths, IXmlSerializer xmlSerializer) : base(paths, xmlSerializer) {
+        Storage = Path.Combine(paths.DataPath, "BeeFlixProfiles");
+        Instance = this;
+    }
+    internal static string Storage { get; private set; } = "";
     public static Plugin? Instance { get; private set; }
     public override string Name => "BeeFlix Profiles";
     public override Guid Id => Guid.Parse("db13b58d-c0e2-4d13-a27a-9e6b8f3b4f21");
     public IEnumerable<PluginPageInfo> GetPages() => new[]
     {
+        new PluginPageInfo { Name = "BeeFlixProfilesAdmin", DisplayName = "BeeFlix Profiles settings", EmbeddedResourcePath = "BeeFlix.Profiles.Web.admin.html", EnableInMainMenu = false },
         new PluginPageInfo { Name = "beeflix-profiles", DisplayName = "BeeFlix Community", EmbeddedResourcePath = "BeeFlix.Profiles.Web.profiles.html", EnableInMainMenu = false },
         new PluginPageInfo { Name = "beeflix-profiles.js", EmbeddedResourcePath = "BeeFlix.Profiles.Web.profiles.js" }
     };
@@ -21,6 +26,8 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
 public sealed class PluginConfiguration : BasePluginConfiguration
 {
+    public List<Milestone> CustomMilestones { get; set; } = [];
+    public int CatalogRevision { get; set; }
     public bool Enabled { get; set; } = true;
     public int MaximumReviewsPerPage { get; set; } = 50;
     public List<CompletedSeriesRecord> CompletedSeries { get; set; } = [];

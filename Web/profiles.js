@@ -501,12 +501,15 @@
     posterFrame.appendChild(posterPlaceholder);
 
     const itemId = String(review.jellyfinItemId || '');
-    if (/^[0-9a-f]{32}$/i.test(itemId)) {
+    const local = /^[0-9a-f]{32}$/i.test(itemId);
+    const remote = /^\/[\w-]+\.(jpg|png|webp)$/.test(review.posterPath || '');
+    if (local || remote) {
       const poster = document.createElement('img');
       poster.className = 'bf-review-poster';
       poster.loading = 'lazy';
       poster.alt = '';
-      poster.src = ApiClient.getUrl(`/Items/${encodeURIComponent(itemId)}/Images/Primary?width=280&quality=85`);
+      poster.referrerPolicy = "no-referrer";
+      poster.src = local ? ApiClient.getUrl(`/Items/${encodeURIComponent(itemId)}/Images/Primary?width=280&quality=85`) : "https://image.tmdb.org/t/p/w185" + review.posterPath;
       poster.onerror = () => poster.remove();
       poster.onload = () => posterPlaceholder.remove();
       posterFrame.appendChild(poster);
@@ -521,7 +524,8 @@
     const mediaType = String(review.mediaType || 'media');
     const tmdbId = String(review.tmdbId || '');
     const isShow = /tv|series|show|episode/i.test(mediaType);
-    const title = document.createElement('a');
+    const archived = !local && /^\d+$/.test(tmdbId);
+    const title = document.createElement(archived ? 'button' : 'a');
     title.className = 'bf-review-title';
     title.textContent = review.title
       ? String(review.title)
@@ -529,11 +533,12 @@
     if (/^[0-9a-f]{32}$/i.test(itemId)) {
       title.href = `#/details?id=${encodeURIComponent(itemId)}`;
       title.title = 'Open this title in Jellyfin';
-    } else if (/^\d+$/.test(tmdbId)) {
-      title.href = `https://www.themoviedb.org/${isShow ? 'tv' : 'movie'}/${encodeURIComponent(tmdbId)}`;
-      title.target = '_blank';
-      title.rel = 'noopener noreferrer';
-      title.title = 'Look up this title on TMDB';
+    } else if (archived) {
+      title.type = 'button';
+      title.style.cssText = 'background:none;border:none;padding:0;text-align:left;cursor:pointer;display:inline-block!important';
+      title.title = 'Open on TMDB';
+      title.addEventListener('click', () => window.open('https://www.themoviedb.org/' + (isShow ? 'tv/' : 'movie/') + tmdbId, '_blank', 'noopener,noreferrer'));
+      if (!review.title) title.textContent = 'TMDB · ' + tmdbId;
     } else {
       title.removeAttribute('href');
     }
@@ -561,14 +566,11 @@
       metadata.appendChild(year);
     }
 
-    if (!review.title && /^\d+$/.test(tmdbId)) {
-      const lookup = document.createElement('a');
-      lookup.className = 'bf-tmdb-link';
-      lookup.href = `https://www.themoviedb.org/${isShow ? 'tv' : 'movie'}/${encodeURIComponent(tmdbId)}`;
-      lookup.target = '_blank';
-      lookup.rel = 'noopener noreferrer';
-      lookup.textContent = `Find on TMDB · ${tmdbId}`;
-      metadata.appendChild(lookup);
+    if (archived) {
+      const status = document.createElement('span');
+      status.textContent = 'No longer available';
+      status.style.cssText = 'font-size:.78em;color:#c5cbd6;background:#767e9033;padding:3px 8px;border-radius:10px';
+      metadata.appendChild(status);
     }
 
     const body = document.createElement('p');

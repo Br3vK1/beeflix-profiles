@@ -27,15 +27,17 @@ public static class RewardCatalog
         new("tv-ultimate-binger", "Prime-Time Legend", "The ultimate champion of the small screen.", "#E5C35D", "tv")
     ];
 
-    public static IReadOnlyList<RewardDefinition> All => Definitions;
+    internal static RewardDefinition BuiltIn(string id) => Definitions.First(d => d.Id == id);
+    public static IReadOnlyList<RewardDefinition> All => Milestone.Current().Select(m =>
+        new RewardDefinition(m.Id,m.Label,m.Blurb,m.Color,m.Category switch { "TV" => "tv", "Movies" => "movie", _ => "review" })).ToArray();
 
     public static RewardDefinition? ForAchievement(string? achievementId) =>
-        Definitions.FirstOrDefault(item => string.Equals(item.AchievementId, achievementId, StringComparison.OrdinalIgnoreCase));
+        All.FirstOrDefault(item => string.Equals(item.AchievementId, achievementId, StringComparison.OrdinalIgnoreCase));
 
     public static RewardDefinition? Find(string? rewardId) =>
         string.Equals(rewardId, DefaultId, StringComparison.OrdinalIgnoreCase)
             ? new RewardDefinition(DefaultId, "Community Member", "A member of the BeeFlix community.", "#F2C94C", "default")
-            : Definitions.FirstOrDefault(item => string.Equals(item.Id, rewardId, StringComparison.OrdinalIgnoreCase));
+            : All.FirstOrDefault(item => string.Equals(item.Id, rewardId, StringComparison.OrdinalIgnoreCase));
 }
 
 public sealed record RewardDefinition(

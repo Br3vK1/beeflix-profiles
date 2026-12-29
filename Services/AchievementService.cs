@@ -14,7 +14,7 @@ namespace BeeFlix.Profiles.Services;
 /// </summary>
 public sealed class AchievementService
 {
-    private static readonly object ConfigurationLock = new();
+    internal static readonly object ConfigurationLock = new();
     private readonly object _eventEvaluationLock = new();
     private readonly Dictionary<Guid, Timer> _evaluationTimers = new();
 
@@ -40,6 +40,19 @@ public sealed class AchievementService
         new("tv-television-legend", "Television Legend", "Complete 100 series.", "TV", 100),
         new("tv-ultimate-binger", "Ultimate Binger", "Complete 250 series.", "TV", 250)
     ];
+
+    internal static IEnumerable<Milestone> Defaults() =>
+        MovieMilestones.Concat(SeriesMilestones).Select(d => {
+            var label = RewardCatalog.BuiltIn(d.Id);
+            return new Milestone { Id=d.Id, Name=d.Name, Description=d.Description, Category=d.Category, Threshold=d.Threshold,
+                Label=label.Name, Blurb=label.Description, Color=label.Color };
+        }).Concat(new[] {
+            Milestone.Review(1,"First Impression","Fresh Take","#65CCB7"),
+            Milestone.Review(5,"Finding Your Voice","BeeFlix Regular","#71B6F4"),
+            Milestone.Review(10,"The Review Column","Resident Critic","#C19AF7"),
+            Milestone.Review(25,"By Popular Demand","Staff Writer","#F29673"),
+            Milestone.Review(50,"The Final Word","Editor in Chief","#F2C94C")
+        });
 
     private readonly ILibraryManager _library;
     private readonly IUserDataManager _userData;
@@ -105,7 +118,7 @@ public sealed class AchievementService
         });
     }
 
-    public object GetAchievements(User user)
+    public object GetAchievements(User user, int? reviews = null)
     {
         ArgumentNullException.ThrowIfNull(user);
 
@@ -126,8 +139,10 @@ public sealed class AchievementService
             var userId = user.Id.ToString("N");
             var previouslyInitialized = configuration.AchievementInitializedUsers.Contains(userId, StringComparer.OrdinalIgnoreCase);
 
-            var allMilestones = MovieMilestones.Select(definition => (Definition: definition, Count: movieCount))
-                .Concat(SeriesMilestones.Select(definition => (Definition: definition, Count: completedSeriesCount)));
+            var allMilestones = Milestone.Current().Select(m => (
+                Definition: new AchievementDefinition(m.Id,m.Name,m.Description,m.Category,m.Threshold),
+                Count: m.Category switch { "Movies" => movieCount, "TV" => completedSeriesCount, _ => reviews ?? 0 }
+            )).ToArray();
 
             foreach (var milestone in allMilestones)
             {
@@ -156,11 +171,8 @@ public sealed class AchievementService
                 changed = true;
             }
 
-            var achievementRows = MovieMilestones.Select(definition => BuildAchievementRow(
-                    definition, movieCount, configuration.AchievementUnlocks, userId))
-                .Concat(SeriesMilestones.Select(definition => BuildAchievementRow(
-                    definition, completedSeriesCount, configuration.AchievementUnlocks, userId)))
-                .ToArray();
+            var achievementRows = allMilestones.Select(m => BuildAchievementRow(
+                m.Definition, m.Count, configuration.AchievementUnlocks, userId)).ToArray();
 
             if (changed) plugin.UpdateConfiguration(configuration);
 
@@ -170,7 +182,7 @@ public sealed class AchievementService
 
     public static string? GetAchievementName(string achievementId)
     {
-        return MovieMilestones.Concat(SeriesMilestones)
+        return Milestone.Current()
             .FirstOrDefault(definition => string.Equals(definition.Id, achievementId, StringComparison.OrdinalIgnoreCase))
             ?.Name;
     }
