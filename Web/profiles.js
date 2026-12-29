@@ -602,7 +602,7 @@
     return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
   }
 
-  function findMember(userId, userName) {
+  function activityMember(userId, userName) {
     return members.find(member => normalizeId(member.userId) === normalizeId(userId))
       || { userId: String(userId || ''), userName: String(userName || 'BeeFlix member') };
   }
@@ -611,7 +611,7 @@
     const card = document.createElement('article');
     card.className = 'bf-activity-card';
 
-    const member = findMember(entry.UserId, entry.UserName);
+    const member = activityMember(entry.UserId, entry.UserName);
     const avatarLink = document.createElement('a');
     avatarLink.className = 'bf-activity-avatar-link';
     avatarLink.href = profileUrl(member);
@@ -729,47 +729,169 @@
     return card;
   }
 
-  function renderCommunityFeed() {
-    const section = document.createElement('section');
-    section.className = 'bf-card bf-community-card';
-    const heading = document.createElement('div');
-    heading.className = 'bf-section-heading';
-    const title = document.createElement('h2');
-    title.textContent = 'Community activity';
-    const refresh = document.createElement('button');
-    refresh.type = 'button';
-    refresh.className = 'bf-feed-refresh';
-    refresh.textContent = activityState.loading ? 'Refreshing…' : 'Refresh';
-    refresh.disabled = activityState.loading;
-    refresh.addEventListener('click', () => loadCommunityFeed(false));
-    heading.append(title, refresh);
-
-    const list = document.createElement('div');
-    list.className = 'bf-activity-list';
-    if (!activityState.items.length) {
-      const empty = document.createElement('p');
-      empty.className = 'bf-muted';
-      empty.textContent = activityState.loading ? 'Loading recent activity…' : 'No community activity has been recorded yet.';
-      list.appendChild(empty);
-    } else {
-      activityState.items.slice(0, activityState.visibleCount).forEach(entry => list.appendChild(buildActivityCard(entry)));
+  let hubFilter='All', hubPage, hubTimer, hubRequest=0;
+  function memberPhoto(m,size){
+    const img=el('img','bc-photo');img.alt='';img.src=avatarUrl(m.userId,size);
+    useFallbackAvatar(img,m.userName);return img;
+  }
+  function landscape(id,index=0){
+    const img=el('img','bc-art');img.alt='';img.loading='lazy';img.src=art(id,true,index);
+    img.onerror=()=>{img.onerror=()=>img.remove();img.src=art(id)};
+    return img;
+  }
+  function showPicks(place,picks){
+    clearInterval(hubTimer);
+    place.replaceChildren(el('h2','','Community Picks'));
+    if(!picks.length){
+      const note=el('p','bc-note','Add a favorite to your profile to start the collection.');
+      const me=members.find(m=>normalizeId(m.userId)===normalizeId(ApiClient.getCurrentUserId()));
+      place.append(note);
+      if(me) place.append(btn('My profile',()=>selectMember(me)));
+      return;
     }
-    section.append(heading, list);
-
-    if (activityState.visibleCount < activityState.items.length) {
-      const more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'raised emby-button bf-load-more';
-      more.disabled = activityState.loading;
-      more.textContent = 'Load older activity';
-      more.addEventListener('click', () => {
-        activityState.visibleCount = Math.min(activityState.visibleCount + 50, activityState.items.length);
-        renderCommunityFeed();
-        status.textContent = `Showing ${activityState.visibleCount} of ${activityState.items.length} available recent events.`;
+    const card=el('a','bc-pick'),dots=el('div','bc-dots');
+    place.append(card,dots);
+    let index=0,paused=false;
+    function paint(i){
+      index=i;
+      const pick=picks[i];
+      card.href='#/details?id='+pick.id;
+      const caption=el('div','bc-caption'),faces=el('div','bc-faces');
+      for(const m of pick.people.slice(0,4)){
+        const img=memberPhoto(m,72);img.title=m.userName;faces.append(img);
+      }
+      faces.append(el('span','',pick.people.length===1?'A favorite of '+pick.people[0].userName:'Favorited by '+pick.people.length+' members'));
+      caption.append(el('strong','',pick.name),faces);
+      card.replaceChildren(landscape(pick.id),caption);
+      Array.from(dots.children).forEach((d,n)=>d.setAttribute('aria-pressed',String(i===n)));
+    }
+    if(picks.length>1){
+      picks.forEach((p,i)=>{
+        const dot=btn('',()=>{paint(i)},'bc-dot');
+        dot.setAttribute('aria-label','Show '+p.name);dots.append(dot);
       });
-      section.appendChild(more);
+      let start;
+      card.ontouchstart=e=>{start=e.touches[0].clientX};
+      card.ontouchend=e=>{
+        const dx=e.changedTouches[0].clientX-start;
+        if(Math.abs(dx)>42){paint((index+(dx<0?1:-1)+picks.length)%picks.length)}
+      };
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        const pause=btn('Ⅱ',()=>{paused=!paused;pause.textContent=paused?'▶':'Ⅱ';pause.setAttribute('aria-label',paused?'Play picks':'Pause picks')},'bc-pause');
+        pause.setAttribute('aria-label','Pause picks');place.append(pause);
+        hubTimer=setInterval(()=>{
+          if(!place.isConnected||activeView!=='community'){clearInterval(hubTimer);return}
+          if(!paused&&!document.hidden&&!place.matches(':hover,:focus-within'))paint((index+1)%picks.length);
+        },8500);
+      }
     }
-    feedContainer.replaceChildren(section);
+    paint(0);
+  }
+
+  function makeHub(){
+    clearInterval(hubTimer);
+    const root=el('div','bc-hub'),top=el('div','bc-top'),title=el('h1','','Community');
+    title.append(el('span','','.'));
+    const search=el('input');search.type='search';search.placeholder='Find a member';search.setAttribute('aria-label','Find a member');
+    const searchBox=el('label','bc-search');searchBox.append(symbol('find'),search);
+    top.append(title,searchBox);
+    const rail=el('div','bc-rail'),empty=el('p','bc-note','No matching members');
+    empty.hidden=true;
+    const grid=el('div','bc-grid'),feed=el('section','bc-events'),picks=el('section','bc-picks');
+    grid.append(feed,picks);root.append(top,rail,empty,grid);
+    feedContainer.replaceChildren(root);
+    const mine=members.findIndex(m=>normalizeId(m.userId)===normalizeId(ApiClient.getCurrentUserId()));
+    if(mine>0)members.unshift(...members.splice(mine,1));
+    const cards=members.map((m,i)=>{
+      const tile=el('a','bc-tile');tile.href=profileUrl(m);
+      tile.style.setProperty('--tone',m.tagColor||'#ffcf55');
+      tile.style.setProperty('--hue',String((207+i*91)%360));
+      tile.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();selectMember(m)};
+      tile.append(memberPhoto(m,240),el('strong','',m.userName),createRewardBadge(m));
+      rail.append(tile);return tile;
+    });
+    search.oninput=()=>{
+      const q=search.value.toLocaleLowerCase().trim();
+      cards.forEach((card,i)=>card.hidden=!members[i].userName.toLocaleLowerCase().includes(q));
+      empty.hidden=cards.some(card=>!card.hidden);rail.scrollLeft=0;
+    };
+    search.onkeydown=e=>{if(e.key==='Enter')cards.find(c=>!c.hidden)?.click()};
+    rail.onwheel=e=>{
+      if(!e.deltaX&&e.shiftKey&&rail.scrollWidth>rail.clientWidth){rail.scrollLeft+=e.deltaY;e.preventDefault()}
+    };
+    return {root,feed,picks,cards};
+  }
+
+  async function loadTiles(){
+    const {picks,cards}=hubPage,serial=++hubRequest;
+    const movies=new Map();
+    let next=0,failed=0;
+    async function worker(){
+      while(next<members.length&&serial===hubRequest){
+        const i=next++,m=members[i];
+        try{
+          const data=await ApiClient.ajax({type:'GET',url:ApiClient.getUrl('/BeeFlixProfiles/users/'+encodeURIComponent(m.userId)+'/showcase'),dataType:'json'});
+          if(serial!==hubRequest)return;
+          const fav=data.layout.includes('favorites')?data.favorites:[];
+          const banner=data.banner||fav[0];
+          cards[i].querySelector('.bc-art')?.remove();
+          if(banner){
+            const img=landscape(banner,data.banner?data.backdropIndex:0);
+            img.style.objectPosition=data.focus+'% center';cards[i].prepend(img);
+          }
+          for(const id of new Set(fav)){
+            if(!data.titles[id])continue;
+            if(!movies.has(id))movies.set(id,{id,name:data.titles[id],people:[]});
+            movies.get(id).people.push(m);
+          }
+        }catch{failed++}
+      }
+    }
+    if(!picks.children.length)picks.append(el('h2','','Community Picks'),el('div','bc-skeleton'));
+    await Promise.all(Array.from({length:Math.min(4,members.length)},worker));
+    if(serial!==hubRequest||!picks.isConnected)return;
+    const ranked=[...movies.values()].sort((a,b)=>b.people.length-a.people.length||a.name.localeCompare(b.name));
+    const shared=ranked.filter(p=>p.people.length>1);
+    if(!ranked.length&&failed)picks.replaceChildren(el('h2','','Community Picks'),el('p','bc-note','Picks unavailable. Refresh to retry.'));
+    else showPicks(picks,(shared.length?shared:ranked).slice(0,6));
+  }
+
+  function renderCommunityFeed(){
+    if(!hubPage?.root.isConnected)hubPage=makeHub();
+    const heading=el('div','bc-heading'),filters=el('div','bc-tabs'),list=el('div','bc-list');
+    const refresh=btn('↻',()=>loadCommunityFeed(false),'bc-refresh');
+    refresh.disabled=activityState.loading;refresh.setAttribute('aria-label','Refresh community');
+    heading.append(el('h2','','Recent Activity'),refresh,filters);
+    const modes={All:'',Reviews:'Reviewed',Achievements:'AchievementUnlocked'};
+    for(const key of Object.keys(modes)){
+      const tab=btn(key,()=>{hubFilter=key;activityState.visibleCount=50;renderCommunityFeed();hubPage.feed.querySelector('[aria-pressed=true]').focus({preventScroll:true})},'bc-tab');
+      tab.setAttribute('aria-pressed',String(hubFilter===key));filters.append(tab);
+    }
+    const items=activityState.items.filter(e=>!modes[hubFilter]||e.ActivityType===modes[hubFilter]);
+    if(!items.length){
+      if(activityState.loading)for(let n=0;n<3;n++)list.append(el('div','bc-skeleton'));
+      else list.append(el('p','bc-note',hubFilter==='All'?'No recent activity yet.':'No recent '+hubFilter.toLowerCase()+'.'));
+    }
+    for(const entry of items.slice(0,activityState.visibleCount)){
+      const row=buildActivityCard(entry);
+      const person=activityMember(entry.UserId,entry.UserName);
+      row.style.setProperty('--tone',person.tagColor||'#ffc94d');
+      const visual=row.querySelector('.bf-activity-visual');
+      if(entry.ActivityType==='AchievementUnlocked'){
+        const type=String(entry.AchievementId||'').split('-')[0];
+        const medal=el('i','v-medal');medal.dataset.type=type==='review'?'Reviews':type==='tv'?'TV':'Movies';
+        medal.append(symbol(medal.dataset.type));visual.classList.add('v-award');visual.replaceChildren(medal);
+      }else if(visual.querySelector('img')){
+        const img=visual.querySelector('img'),fallback=img.src;
+        img.onerror=()=>{img.onerror=()=>img.remove();img.src=fallback};
+        if(!entry.Item?.SeriesName)img.src=art(entry.Item.Id,true);
+      }
+      const time=row.querySelector('time'),age=Math.floor((Date.now()-Number(entry.Timestamp))/60000);
+      if(age>=0&&age<1440){time.title=time.textContent;time.textContent=age<1?'Just now':age<60?age+'m ago':Math.floor(age/60)+'h ago'}
+      list.append(row);
+    }
+    if(items.length>activityState.visibleCount)list.append(btn('Show more',()=>{activityState.visibleCount+=50;renderCommunityFeed()}));
+    hubPage.feed.replaceChildren(heading,list);
   }
 
   async function loadCommunityFeed(append) {
@@ -781,6 +903,7 @@
     status.textContent = append ? 'Loading older community activity…' : 'Loading recent community activity…';
     status.classList.remove('bf-error');
     renderCommunityFeed();
+    loadTiles();
     try {
       const endpoint = ApiClient.getUrl(`/JellyfinEnhanced/activity?limit=200`);
       const [data, beeFlixActivity] = await Promise.all([
@@ -826,7 +949,7 @@
       const hint = document.createElement('p');
       hint.className = 'bf-muted bf-feed-hint';
       hint.textContent = 'BeeFlix uses Enhanced for historical watch and review events. It does not access live streams.';
-      feedContainer.querySelector('.bf-community-card')?.appendChild(hint);
+      hubPage.feed.querySelector('.bc-list').replaceChildren(el('p','bc-note',message));
     }
   }
 
@@ -1546,8 +1669,10 @@
         .map(member => ({ userId: member.userId, userName: member.userName, tag: member.tag || 'Community Member', tagColor: member.tagColor || '#F2C94C', tagId: member.tagId || 'community-member' }))
         .sort((a, b) => a.userName.localeCompare(b.userName, undefined, { sensitivity: 'base' }));
 
+      hubPage=null;
       renderMemberList('');
       if (!members.length) {
+        feedContainer.replaceChildren(el('p','bc-note','No visible members.'));
         selectedName.textContent = 'No members found';
         status.textContent = 'The server returned no eligible members for BeeFlix profiles.';
         return;
@@ -1561,6 +1686,7 @@
           selectMember(requestedMember, { updateUrl: false });
         } else {
           selectedName.textContent = 'Profile unavailable';
+          showCommunity();
           selectedAvatar.hidden = true;
           profileContainer.replaceChildren();
           status.textContent = 'That profile is unavailable or you do not have permission to view it.';
@@ -1576,6 +1702,7 @@
       loadCommunityFeed(false);
     } catch (error) {
       console.error('[BeeFlix Profiles] Failed to load member directory:', error);
+      feedContainer.replaceChildren(el('p','bc-note','Could not load members.'), btn('Retry',()=>loadMembers()));
       selectedName.textContent = 'Could not load members';
       const reason = await describeApiError(error);
       status.textContent = `Could not load the member directory: ${reason}. Check the plugin version and server logs.`;
@@ -1620,6 +1747,7 @@
       document.removeEventListener('click', onDocumentClick);
       document.removeEventListener('keydown', onDocumentKeydown);
       window.removeEventListener('hashchange', onActivityProfileLink);
+      clearInterval(hubTimer);hubRequest++;
       pageVisibilityObserver.disconnect();
       window.removeEventListener('hashchange', syncBeeFlixHeaderState);
       document.body.classList.remove('bf-beeflix-page-active', 'bf-beeflix-profile-active');
@@ -1633,5 +1761,9 @@
     }
   });
 
+  if(!requestedProfileId()){
+    setActiveView('community');
+    feedContainer.append(el('div','bc-skeleton'));
+  }
   loadMembers();
 })();

@@ -1,8 +1,8 @@
-name: Publish BeeFlix Profiles 2.0.0.0
+name: Publish BeeFlix Profiles 2.1.0.0
 
 on:
   push:
-    branches: ["feature/showcase-2.0"]
+    branches: ["feature/community-hub-2.1"]
 
 permissions:
   contents: write
@@ -10,7 +10,7 @@ permissions:
 jobs:
   publish-preview:
     # Publishing is intentionally gated to one explicit commit message.
-    if: ${{ github.event.head_commit.message == 'Publish BeeFlix Profiles 2.0.0.0' }}
+    if: ${{ github.event.head_commit.message == 'Publish BeeFlix Profiles 2.1.0.0' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out tested source
@@ -34,7 +34,7 @@ jobs:
         run: dotnet restore BeeFlix.Profiles.csproj
 
       - name: Build and publish
-        run: dotnet publish BeeFlix.Profiles.csproj --configuration Release --output ./publish -p:Version="2.0.0.0" -p:AssemblyVersion="2.0.0.0" -p:FileVersion="2.0.0.0"
+        run: dotnet publish BeeFlix.Profiles.csproj --configuration Release --output ./publish -p:Version="2.1.0.0" -p:AssemblyVersion="2.1.0.0" -p:FileVersion="2.1.0.0"
 
       - name: Package plugin and calculate catalog checksum
         shell: bash
@@ -46,8 +46,8 @@ jobs:
           {
             "guid": "db13b58d-c0e2-4d13-a27a-9e6b8f3b4f21",
             "name": "BeeFlix Profiles",
-            "version": "2.0.0.0",
-            "targetAbi": "12.0.0.0"
+            "version": "2.1.0.0",
+            "targetAbi": "12.1.0.0"
           }
           EOF
           (cd ./package/BeeFlixProfiles && zip -r ../../BeeFlixProfiles-jellyfin12.zip .)
@@ -56,15 +56,15 @@ jobs:
       - name: Publish and verify GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: v2.0.0.0
+          TAG_NAME: v2.1.0.0
         shell: bash
         run: |
           set -euo pipefail
           cat > release-notes.md <<'EOF'
-          Profiles 2.0 for Jellyfin 12. Customize a cinematic backdrop, bio, accent color, five favorites and three featured achievements. Reorder or hide showcases, discover members, and explore a genre chart built from viewing history. Restores native navigation and adds responsive mobile layouts. Tested with simulated library data. Back up your plugin configuration before updating.
+          New Community home with searchable profile cards, activity filters, featured shared favorites, and a responsive mobile carousel. Fixes member lookup in the activity feed. Requires Jellyfin 12.
           EOF
           unzip -t BeeFlixProfiles-jellyfin12.zip
-          gh release create "$TAG_NAME" ./BeeFlixProfiles-jellyfin12.zip --target "$GITHUB_SHA" --title "BeeFlix Profiles 2.0.0.0" --notes-file release-notes.md
+          gh release create "$TAG_NAME" ./BeeFlixProfiles-jellyfin12.zip --target "$GITHUB_SHA" --title "BeeFlix Profiles 2.1.0.0" --notes-file release-notes.md
           mkdir verify
           gh release download "$TAG_NAME" -p BeeFlixProfiles-jellyfin12.zip -D verify
           cmp BeeFlixProfiles-jellyfin12.zip verify/BeeFlixProfiles-jellyfin12.zip
@@ -85,15 +85,15 @@ jobs:
           const fs = require('fs');
           const file = 'manifest.json';
           const pluginGuid = 'db13b58d-c0e2-4d13-a27a-9e6b8f3b4f21';
-          const version = '2.0.0.0';
-          const releaseUrl = 'https://github.com/Br3vK1/beeflix-profiles/releases/download/v2.0.0.0/BeeFlixProfiles-jellyfin12.zip';
+          const version = '2.1.0.0';
+          const releaseUrl = 'https://github.com/Br3vK1/beeflix-profiles/releases/download/v2.1.0.0/BeeFlixProfiles-jellyfin12.zip';
           const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
           const plugin = manifest.find(p => p.guid === pluginGuid);
           if (!plugin) throw new Error('BeeFlix Profiles entry was not found in the plugin catalog.');
           const entry = {
             version,
-            changelog: 'Profiles 2.0 for Jellyfin 12. Customize a cinematic backdrop, bio, accent color, five favorites and three featured achievements. Reorder or hide showcases, discover members, and explore a genre chart built from viewing history. Restores native navigation and adds responsive mobile layouts. Tested with simulated library data. Back up your plugin configuration before updating.',
-            targetAbi: '12.0.0.0',
+            changelog: 'New Community home with searchable profile cards, activity filters, featured shared favorites, and a responsive mobile carousel. Fixes member lookup in the activity feed. Requires Jellyfin 12.',
+            targetAbi: '12.1.0.0',
             sourceUrl: releaseUrl,
             checksum: process.env.PLUGIN_MD5,
             timestamp: new Date().toISOString()
@@ -112,5 +112,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.json
-          git commit -m "Add BeeFlix Profiles 2.0.0.0 to catalog"
+          git commit -m "Add BeeFlix Profiles 2.1.0.0 to catalog"
           git push origin HEAD:main
