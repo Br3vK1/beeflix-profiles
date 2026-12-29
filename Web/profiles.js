@@ -94,8 +94,9 @@
     if (document.body.classList.contains('bf-beeflix-page-active') !== active) {
       document.body.classList.toggle('bf-beeflix-page-active', active);
     }
-    appTopbar.style.display = active ? 'grid' : 'none';
-    appTopbarSpacer.style.height = active ? 'calc(58px + env(safe-area-inset-top, 0px))' : '0px';
+    const display=active?'grid':'none';
+    if(appTopbar.style.display!==display)appTopbar.style.display=display;
+    
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta && active) {
       if (!themeMeta.dataset.bfOriginalTheme) themeMeta.dataset.bfOriginalTheme = themeMeta.content || '#101827';
@@ -1001,117 +1002,245 @@
     return resolved;
   }
 
-  function renderProfile(member, stats, reviews, total, isLoadingMore, achievementData, profileActivity = [], heroBackdropIds = []) {
-    const section = document.createElement('section');
-    section.className = 'bf-card bf-profile-card';
-
-    const profileSearchbar = appSearch;
-    const hero = document.createElement('div');
-    hero.className = 'bf-profile-hero';
-    const backdropLayer = document.createElement('div');
-    backdropLayer.className = 'bf-hero-backdrops';
-    heroBackdropIds.forEach(id => {
-      const image = document.createElement('img');
-      image.className = 'bf-hero-backdrop';
-      image.alt = '';
-      image.loading = 'lazy';
-      image.src = ApiClient.getUrl(`/Items/${encodeURIComponent(id)}/Images/Backdrop?maxWidth=1800&quality=85`);
-      image.onerror = () => {
-        image.onerror = null;
-        image.src = ApiClient.getUrl(`/Items/${encodeURIComponent(id)}/Images/Primary?maxWidth=1800&quality=85`);
-      };
-      backdropLayer.appendChild(image);
-    });
-    hero.appendChild(backdropLayer);
-
-    const heroTopbar = document.createElement('div');
-    heroTopbar.className = 'bf-profile-hero-topbar';
-    const brandLockup = document.createElement('div');
-    brandLockup.className = 'bf-profile-brand-lockup';
-    const brandIcon = document.createElement('span');
-    brandIcon.className = 'bf-profile-brand-icon';
-    const brandGlyph = document.createElement('span');
-    brandGlyph.className = 'material-icons';
-    brandGlyph.textContent = 'groups';
-    brandIcon.appendChild(brandGlyph);
-    const brandCopy = document.createElement('div');
-    brandCopy.className = 'bf-profile-brand-copy';
-    const brandEyebrow = document.createElement('p');
-    brandEyebrow.className = 'bf-profile-brand-eyebrow';
-    brandEyebrow.textContent = 'BEEFLIX · COMMUNITY';
-    const brandTitle = document.createElement('p');
-    brandTitle.className = 'bf-profile-brand-title';
-    brandTitle.textContent = 'Movies are better shared.';
-    const brandTagline = document.createElement('p');
-    brandTagline.className = 'bf-profile-brand-tagline';
-    brandTagline.textContent = 'See what your people have watched, reviewed, and achieved.';
-    brandCopy.append(brandEyebrow, brandTitle, brandTagline);
-    brandLockup.append(brandIcon, brandCopy);
-    const release = document.createElement('span');
-    release.className = 'bf-profile-release';
-    const releaseIcon = document.createElement('span');
-    releaseIcon.className = 'material-icons';
-    releaseIcon.textContent = 'auto_awesome';
-    const releaseText = document.createElement('span');
-    releaseText.className = 'bf-profile-release-text';
-    releaseText.textContent = buildLabel?.textContent || 'Build 0.7.2';
-    release.append(releaseIcon, releaseText);
-    // Shared BeeFlix navigation lives above the page, not inside the profile hero.
-
-    const heroContent = document.createElement('div');
-    heroContent.className = 'bf-profile-hero-content';
-
-    const header = document.createElement('div');
-    header.className = 'bf-profile-head';
-    const avatar = document.createElement('img');
-    avatar.className = 'bf-avatar';
-    avatar.alt = '';
-    avatar.src = avatarUrl(member.userId, 180);
-    useFallbackAvatar(avatar, member.userName);
-
-    const identity = document.createElement('div');
-    identity.className = 'bf-profile-identity';
-    const name = document.createElement('h2');
-    name.className = 'bf-profile-name';
-    name.textContent = member.userName;
-    const identityMeta = document.createElement('div');
-    identityMeta.className = 'bf-profile-identity-meta';
-    identityMeta.appendChild(createRewardBadge(member));
-    identity.append(name, identityMeta);
-    header.append(avatar, identity);
-
-    const actions = document.createElement('div');
-    actions.className = 'bf-profile-actions';
-    const share = document.createElement('button');
-    share.type = 'button';
-    share.className = 'raised emby-button bf-share-button';
-    share.textContent = 'Share profile link';
-    share.addEventListener('click', () => copyText(profileUrl(member)));
-    actions.appendChild(share);
-    const currentUserId = typeof ApiClient.getCurrentUserId === 'function' ? ApiClient.getCurrentUserId() : '';
-    if (normalizeId(currentUserId) === normalizeId(member.userId)) {
-      const edit = document.createElement('button');
-      edit.type = 'button';
-      edit.className = 'bf-community-back bf-edit-profile-button';
-      edit.textContent = 'Edit Profile';
-      edit.addEventListener('click', () => openEditProfile(member));
-      actions.prepend(edit);
+  function el(tag, cls='', text='') {
+    const n=document.createElement(tag);
+    n.className=cls; n.textContent=text; return n;
+  }
+  function btn(label,fn,cls='v-btn') {
+    const b=el('button',cls,label); b.type='button'; b.onclick=fn; return b;
+  }
+  function sheet(title) {
+    const box=el('dialog','bf2-sheet');
+    const top=el('div','v-row');
+    top.append(el('h2','',title),btn('Close',()=>box.close()));
+    box.append(top);
+    document.body.append(box);
+    const leave=()=>box.close();
+    window.addEventListener('hashchange',leave);
+    box.onclose=()=>{window.removeEventListener('hashchange',leave);box.remove()};
+    box.showModal();return box;
+  }
+  function symbol(kind){
+    const n=el('span','v-symbol');
+    n.setAttribute('aria-hidden','true');
+    const icons={
+      share:'<path d="M12 15V2m-5 5 5-5 5 5M7 10H4v12h16V10h-3"/>',
+      find:'<circle cx="9" cy="7" r="4"/><path d="M2 21v-2c0-4 4-6 8-6M19 19l4 4"/><circle cx="16" cy="16" r="4"/>',
+      TV:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M8 1l4 4 4-4M8 22h8"/>',
+      Reviews:'<path fill="currentColor" d="m12 2 3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z"/>',
+      Movies:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="7" r="2"/><circle cx="12" cy="17" r="2"/><circle cx="7" cy="12" r="2"/><circle cx="17" cy="12" r="2"/>'
+    };
+    n.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[kind]+'</svg>';
+    return n;
+  }
+  function findMember(){
+    const box=sheet('Find member'),input=el('input'),list=el('div');
+    input.type='search'; input.placeholder='Search members';input.setAttribute('aria-label','Search members');
+    input.oninput=()=>{
+      list.replaceChildren();
+      for(const m of members.filter(m=>m.userName.toLowerCase().includes(input.value.trim().toLowerCase()))){
+        const b=btn('',()=>{box.close();selectMember(m);},'v-person');
+        const img=el('img');img.src=avatarUrl(m.userId,80);img.alt='';useFallbackAvatar(img,m.userName);
+        const tag=el('small','',m.tag);tag.style.color=m.tagColor;
+        b.append(img,el('strong','',m.userName),tag);list.append(b);
+      }
+      if(!list.children.length)list.textContent='No members found';
+    };
+    box.append(input,list,btn('Community activity',()=>{box.close();showCommunity()}));
+    input.oninput();input.focus();
+  }
+  const widgetNames={favorites:'All-Time Favorites',taste:'Taste Profile',awards:'Featured Achievements'};
+  function art(id,wide=false){
+    return ApiClient.getUrl('/Items/'+encodeURIComponent(id)+'/Images/'+(wide?'Backdrop?maxWidth=2400':'Primary?maxWidth=480')+'&quality=90');
+  }
+  function tasteChart(values) {
+    const panel=el('section','v-taste v-glass'),top=el('div','v-row');
+    top.append(el('h2','','Taste Profile'),btn('ⓘ',()=>{
+      const box=sheet('Taste Profile');
+      box.append(el('p','','Top genres from watched movies and series. Each title contributes once per genre. The most common genre sets the outer edge.'));
+      for (const g of values) box.append(el('p','',g.name+' · '+g.count));
+    },'v-info'));
+    top.lastChild.setAttribute('aria-label','How taste is calculated');
+    panel.append(top);
+    if(!values.length){panel.append(el('p','v-note','Watch a movie or series to start your taste profile.'));return panel;}
+    const max=values[0].count;
+    if(values.length<3){
+      for(const g of values){const meter=el('meter');meter.max=max;meter.value=g.count;panel.append(el('span','',g.name+' · '+g.count),meter)}
+      return panel;
     }
-    heroContent.append(header, actions);
-    hero.appendChild(heroContent);
-    section.appendChild(hero);
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 360 242');svg.setAttribute('role','img');
+    svg.setAttribute('aria-label',values.map(g=>g.name+' '+g.count).join(', '));
+    const point=(i,r)=>[180+r*Math.sin(i*2*Math.PI/values.length),121-r*Math.cos(i*2*Math.PI/values.length)];
+    const draw=(type,attr)=>{const n=document.createElementNS(svg.namespaceURI,type);for(const [k,v] of Object.entries(attr))n.setAttribute(k,v);svg.append(n);return n};
+    const poly=fn=>values.map((g,i)=>point(i,fn(g)).join(',')).join(' ');
+    for(let r=18;r<=90;r+=18)draw('polygon',{points:poly(()=>r),stroke:'#ffffff35',fill:'none'});
+    values.forEach((g,i)=>{
+      const [x,y]=point(i,90);draw('line',{x1:180,y1:121,x2:x,y2:y,stroke:'#ffffff33'});
+      const [a,b]=point(i,108);
+      const t=draw('text',{x:a,y:b+4,'text-anchor':'middle',fill:'white','font-size':13});
+      t.textContent=g.name.length>16?g.name.slice(0,14)+'…':g.name;
+      if(t.textContent.length>12){t.setAttribute('textLength','126');t.setAttribute('lengthAdjust','spacingAndGlyphs')}
+    });
+    draw('polygon',{points:poly(g=>90*g.count/max),fill:'var(--v-accent)','fill-opacity':.26,stroke:'var(--v-accent)','stroke-width':1.8,style:'filter:drop-shadow(0 0 6px var(--v-accent))'});
+    values.forEach((g,i)=>{const [cx,cy]=point(i,90*g.count/max);draw('circle',{cx,cy,r:3.6,fill:'var(--v-accent)',stroke:'white','stroke-width':.8})});
+    panel.append(svg);return panel;
+  }
 
-    const statGrid = document.createElement('div');
-    statGrid.className = 'bf-stat-grid';
-    const reviewCount = stats?.reviewCount ?? total;
-    addStat(statGrid, 'Movies watched', achievementData?.movieCount ?? '—', 'movie');
-    addStat(statGrid, 'Series watched', achievementData?.watchedSeriesCount ?? '—', 'live_tv');
-    addStat(statGrid, 'Reviews', reviewCount, 'rate_review');
-    const avg = stats?.averageRating == null ? '—' : Number(stats.averageRating).toFixed(1) + ' / 5';
-    addStat(statGrid, 'Average rating', avg, 'star');
-    hero.appendChild(statGrid);
+  function showcaseEditor(member,settings,achievements){
+    const box=sheet('Edit Profile');
+    const s=JSON.parse(JSON.stringify(settings));
+    const input=(type,label,val,change)=>{
+      const l=el('label','',label),i=el('input');i.type=type;i.value=val;i.oninput=()=>change(i.value);l.append(i);box.append(l);return i;
+    };
+    const feedback=el('p','v-feedback');
+    feedback.setAttribute('role','status');
+    box.append(btn('Change member label',()=>{box.close();openEditProfile(member)}));
+    input('text','Bio',s.bio,v=>s.bio=v).maxLength=160;
+    input('color','Accent color',s.accent,v=>s.accent=v);
+    box.append(el('h3','','Banner & favorites'));
+    const preview=el('img','v-preview'),chosen=el('div'),results=el('div','v-results');
+    box.append(preview,btn('Use automatic backdrop',()=>{s.banner='';refresh()}));
+    const focus=input('range','Banner position on mobile',s.focus,v=>{s.focus=Number(v);preview.style.objectPosition=v+'% center'});
+    focus.min=0;focus.max=100;
+    function ordered(target,ids,title,remove){
+      target.replaceChildren();
+      ids.forEach((id,i)=>{
+        const line=el('div','v-row');
+        const move=delta=>{const other=i+delta;[ids[i],ids[other]]=[ids[other],ids[i]];refresh()};
+        line.append(el('strong','',title(id)));
+        for(const dir of [-1,1]){
+          const b=btn(dir===-1?'↑':'↓',()=>move(dir)); b.disabled=!ids[i+dir];b.setAttribute('aria-label','Move '+title(id)+(dir<0?' up':' down'));line.append(b);
+        }
+        const x=btn('×',()=>{ids.splice(i,1);refresh()});x.setAttribute('aria-label',remove+' '+title(id));line.append(x);target.append(line);
+      });
+    }
+    const count=el('p');
+    box.append(count,chosen);
+    let timer,seq=0;
+    const search=input('search','Search your library','',q=>{
+      clearTimeout(timer);const request=++seq;results.replaceChildren();
+      if(!q.trim())return;
+      timer=setTimeout(async()=>{
+        try{
+          const r=await ApiClient.getItems(ApiClient.getCurrentUserId(),{Recursive:true,SearchTerm:q.trim(),IncludeItemTypes:'Movie,Series',Limit:24});
+          if(request!==seq||!box.isConnected)return;
+          const hidden=await prerollIds(r.Items.map(m=>m.Id));
+          if(request!==seq)return;
+          for(const m of r.Items){
+            const id=normalizeId(m.Id);if(hidden.has(id))continue;
+            const row=el('div','v-row'),img=el('img');img.src=art(id);img.alt='';img.loading='lazy';
+            row.append(img,el('strong','',m.Name+(m.ProductionYear?' ('+m.ProductionYear+')':'')),
+              btn('Banner',()=>{s.banner=id;s.titles[id]=m.Name;refresh()}),
+              btn('+ Fav',()=>{
+                if(s.favorites.includes(id))return;
+                if(s.favorites.length>=5){count.textContent='Remove a favorite to add another.';count.scrollIntoView({block:'nearest'});return}
+                s.favorites.push(id);s.titles[id]=m.Name;refresh();
+              }));
+            results.append(row);
+          }
+          if(!results.children.length) results.textContent='No matches';
+        }catch{if(request===seq) results.textContent='Search unavailable. Try again.'}
+      },260);
+    });
+    search.placeholder='Movie, series or anime';
+    const pins=el('div'),layout=el('div'),hidden=el('div'),pin=el('select');
+    pin.setAttribute('aria-label','Pin an earned achievement');
+    box.append(results,el('h3','','Featured achievements'),el('small','','Pin up to three. Leave empty for your latest unlocks.'),pins,pin,el('h3','','Showcase order'),layout,hidden);
+    pin.onchange=()=>{if(pin.value&&s.pins.length<3)s.pins.push(pin.value);refresh()};
+    function refresh(){
+      preview.hidden=!s.banner;focus.disabled=!s.banner;
+      if(s.banner){preview.onerror=()=>{preview.onerror=null;preview.src=art(s.banner)};preview.src=art(s.banner,true);preview.alt=s.titles[s.banner]||'Banner';preview.style.objectPosition=s.focus+'% center'}
+      count.textContent='Favorites · '+s.favorites.length+' / 5';
+      ordered(chosen,s.favorites,id=>s.titles[id],'Remove');
+      ordered(pins,s.pins,id=>achievements.find(a=>a.id===id)?.name||'Unavailable','Unpin');
+      pin.replaceChildren(new Option('Choose an earned achievement',''));
+      achievements.filter(a=>a.unlocked&&!s.pins.includes(a.id)).forEach(a=>pin.add(new Option(a.name,a.id)));
+      pin.disabled=s.pins.length>=3||pin.options.length===1;
+      ordered(layout,s.layout,id=>widgetNames[id],'Hide');
+      hidden.replaceChildren();
+      for(const key of Object.keys(widgetNames))if(!s.layout.includes(key))hidden.append(btn('+ '+widgetNames[key],()=>{s.layout.push(key);refresh()}));
+    }
+    refresh();
+    const save=btn('Save profile',async()=>{
+      save.disabled=true;feedback.textContent='Saving…';
+      try{
+        const {titles,...body}=s;
+        const guid=id=>id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5');
+        body.favorites=s.favorites.map(guid);
+        await ApiClient.ajax({type:'POST',url:ApiClient.getUrl('/BeeFlixProfiles/showcase'),contentType:'application/json',dataType:'json',
+          data:JSON.stringify({...body,banner:guid(s.banner)||'00000000-0000-0000-0000-000000000000'})});
+        box.close();if(selectedMember===member)loadProfile(member,false);
+      }catch{feedback.textContent='Could not save. Check that your selections are still available.';save.disabled=false}
+    },'v-btn v-gold');
+    box.append(feedback,save);
+  }
 
-    const achievements = Array.isArray(achievementData?.achievements) ? achievementData.achievements : [];
+  function renderProfile(member, stats, reviews, total, isLoadingMore, achievementData, profileActivity = [], heroBackdropIds = []) {
+    const profileSearchbar=appSearch;
+    const settings=achievementData?.showcase;
+    const s=settings||{bio:'',accent:'#83E6FF',banner:'',favorites:[],pins:[],layout:Object.keys(widgetNames),focus:50,titles:{}};
+    const mine=normalizeId(ApiClient.getCurrentUserId())===normalizeId(member.userId);
+    const section=el('section','v-home');
+    section.style.setProperty('--v-accent',s.accent);
+    const hero=el('div','v-hero');
+    const banner=s.banner||s.favorites[0]||heroBackdropIds[0];
+    if(banner){
+      const bg=el('img','v-bg');bg.src=art(banner,true);bg.alt='';bg.style.objectPosition=s.focus+'% center';
+      bg.onerror=()=>{bg.onerror=()=>bg.remove();bg.src=art(banner)};
+      hero.append(bg);
+    }
+    const avatar=el('img','v-portrait');avatar.alt='';avatar.src=avatarUrl(member.userId,360);useFallbackAvatar(avatar,member.userName);
+    hero.append(avatar,el('h1','',member.userName),createRewardBadge(member));
+    if(s.bio)hero.append(el('p','v-bio',s.bio));
+    const actions=el('div','v-actions');
+    const edit=()=>settings?showcaseEditor(member,s,achievementData.achievements||[]):openEditProfile(member);
+    if(mine)actions.append(btn('Edit Profile',edit));
+    const share=btn('Share Profile',()=>copyText(profileUrl(member)),'v-btn v-gold');
+    share.prepend(symbol('share'));
+    const finder=btn('Find member',findMember,'v-btn v-find');
+    finder.prepend(symbol('find'));
+    finder.setAttribute('aria-label','Find member');finder.title='Find member';actions.append(share,finder);hero.append(actions);
+    const statGrid=el('div','v-stats');
+    for(const [k,v] of [['Movies',achievementData?.movieCount],['Series',achievementData?.watchedSeriesCount],['Reviews',stats?.reviewCount??total],['Avg rating',stats?.averageRating==null?'—':Number(stats.averageRating).toFixed(1)]]){
+      const cell=el('div');cell.append(el('b','',String(v??'—')),el('span','',k));statGrid.append(cell);
+    }
+    hero.append(statGrid);section.append(hero);
+    const widgets=el('div','v-widgets');
+    const achievements=achievementData?.achievements||[];
+    const earned=achievements.filter(a=>a.unlocked).sort((a,b)=>String(b.unlockedAt).localeCompare(String(a.unlockedAt)));
+    const featured=s.pins.length?s.pins.map(id=>earned.find(a=>a.id===id)).filter(Boolean):earned.slice(0,3);
+    for(const key of s.layout){
+      if(key==='favorites'){
+        if(!s.favorites.length&&!mine)continue;
+        const fav=el('section','v-favorites'),heading=el('h2','','All-Time Favorites');
+        heading.prepend(el('span','v-star','★ '));fav.append(heading);
+        const strip=el('div','v-strip');
+        for(const id of s.favorites){
+          const a=el('a','v-film');a.href='#/details?id='+id;a.title=s.titles[id];
+          const poster=el('img');poster.alt=s.titles[id];poster.src=art(id);
+          poster.onerror=()=>a.replaceChildren(el('span','',s.titles[id]));
+          a.append(poster);strip.append(a);
+        }
+        if(mine&&s.favorites.length<5){
+          const add=btn(s.favorites.length?'＋':'＋ Choose favorites',edit,'v-add');
+          add.setAttribute('aria-label','Add favorites');strip.append(add);
+        }
+        fav.append(strip);widgets.append(fav);
+      }else if(key==='taste')widgets.append(tasteChart(achievementData?.taste||[]));
+      else if(key==='awards'&&featured.length){
+        const strip=btn('',()=>renderAchievementsPage(member,achievementData),'v-awards v-glass');
+        strip.append(el('h2','','Featured Achievements'));
+        for(const item of featured){
+          const award=el('span','v-award'),medal=el('i','v-medal');medal.append(symbol(item.category));
+          medal.dataset.type=item.category;award.title=item.description;
+          award.append(medal,el('strong','',item.name));strip.append(award);
+        }
+        widgets.append(strip);
+      }
+    }
+    if(widgets.children.length)section.append(widgets);
+
     const achievementSection = document.createElement('section');
     achievementSection.className = 'bf-card bf-achievements-card';
     achievementSection.id = 'bf-achievements';
@@ -1309,7 +1438,10 @@
             return null;
           });
 
-      const [data, achievementData] = await Promise.all([reviewsPromise, achievementsPromise]);
+      const showcasePromise=append&&cachedAchievements?.showcase ? Promise.resolve(cachedAchievements.showcase)
+        : ApiClient.ajax({type:'GET',url:ApiClient.getUrl('/BeeFlixProfiles/users/'+encodeURIComponent(id)+'/showcase'),dataType:'json'}).catch(()=>null);
+      const [data, progress, showcase] = await Promise.all([reviewsPromise, achievementsPromise,showcasePromise]);
+      const achievementData = progress || showcase ? {...progress,showcase} : null;
       if (requestId !== profileRequestSequence) return;
 
       const page = Array.isArray(data.reviews) ? data.reviews : [];
@@ -1352,7 +1484,7 @@
             .sort((a, b) => Number(b.Timestamp || b.timestamp || 0) - Number(a.Timestamp || a.timestamp || 0))
             .slice(0, 50);
           profileState = { ...profileState, activity: profileActivity };
-          const heroBackdropIds = await resolveHeroBackdropIds(member, profileActivity, combinedReviews);
+          const heroBackdropIds = showcase?.banner||showcase?.favorites?.length ? [] : await resolveHeroBackdropIds(member, profileActivity, combinedReviews);
           if (requestId !== profileRequestSequence) return;
           renderProfile(member, stats, combinedReviews, total, false, achievementData, profileActivity, heroBackdropIds);
           status.textContent = `Showing ${combinedReviews.length} of ${total} visible reviews for ${member.userName}.`;
@@ -1360,7 +1492,7 @@
           console.warn('[BeeFlix Profiles] Deferred profile enrichment failed:', error);
         });
       } else {
-        const heroBackdropIds = await resolveHeroBackdropIds(member, cachedActivity, combinedReviews).catch(error => {
+        const heroBackdropIds = showcase?.banner||showcase?.favorites?.length ? [] : await resolveHeroBackdropIds(member, cachedActivity, combinedReviews).catch(error => {
           console.warn('[BeeFlix Profiles] Hero artwork unavailable:', error);
           return [];
         });

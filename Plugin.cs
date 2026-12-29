@@ -29,6 +29,7 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     public List<Milestone> CustomMilestones { get; set; } = [];
     public string MemberName {get;set;} = "Community Member";
     public string MemberColor {get;set;} = "#F2C94C";
+    public List<Showcase> Showcases { get; set; } = [];
     public int CatalogRevision { get; set; }
     public bool Enabled { get; set; } = true;
     public int MaximumReviewsPerPage { get; set; } = 50;
@@ -42,4 +43,16 @@ public sealed class EquippedRewardRecord
 {
     public string UserId { get; set; } = string.Empty;
     public string RewardId { get; set; } = BeeFlix.Profiles.Services.RewardCatalog.DefaultId;
+}
+
+public sealed class Showcase
+{
+    public Guid Owner {get;set;}
+    public string Bio {get;set;} = "";
+    public string Accent {get;set;} = "#83E6FF";
+    public List<Guid> Favorites {get;set;} = [];
+    public Guid Banner {get;set;}
+    public int Focus {get;set;} = 50;
+    public List<string> Pins {get;set;} = [];
+    public List<string> Layout {get;set;} = [];
 }

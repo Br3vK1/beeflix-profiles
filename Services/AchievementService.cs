@@ -131,8 +131,22 @@ public sealed class AchievementService
             configuration.AchievementInitializedUsers ??= [];
 
             var completedSeriesBefore = configuration.CompletedSeries.Count;
-            var movieCount = CountWatchedMovies(user);
-            var watchedSeriesCount = CountWatchedSeries(user);
+            var genres = new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
+            void Tally(BaseItem item)
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var raw in item.Genres) {
+                    if (string.IsNullOrWhiteSpace(raw)) continue;
+                    var genre = raw.Trim() switch {
+                        "Science Fiction" or "Sci-Fi & Fantasy" => "Sci-Fi",
+                        "Action & Adventure" => "Action",
+                        var value => value
+                    };
+                    if (seen.Add(genre)) genres[genre] = genres.GetValueOrDefault(genre)+1;
+                }
+            }
+            var movieCount = CountWatchedMovies(user,Tally);
+            var watchedSeriesCount = CountWatchedSeries(user,Tally);
             var completedSeriesCount = CountCompletedSeries(user);
             var changed = configuration.CompletedSeries.Count != completedSeriesBefore;
             var now = DateTimeOffset.UtcNow;
@@ -176,7 +190,7 @@ public sealed class AchievementService
 
             if (changed) plugin.UpdateConfiguration(configuration);
 
-            return new { userId, movieCount, watchedSeriesCount, completedSeriesCount, achievements = achievementRows };
+            return new { userId, movieCount, watchedSeriesCount, completedSeriesCount, taste = genres.OrderByDescending(pair=>pair.Value).ThenBy(pair=>pair.Key).Take(6).Select(pair=>new {name=pair.Key,count=pair.Value}).ToArray(), achievements = achievementRows };
         }
     }
 
@@ -193,7 +207,7 @@ public sealed class AchievementService
         item.Id == IntroId ||
         item.Path?.StartsWith("/media/prerolls/", StringComparison.Ordinal) == true;
 
-    private int CountWatchedMovies(User user)
+    private int CountWatchedMovies(User user, Action<BaseItem> tally)
     {
         var query = new InternalItemsQuery(user)
         {
@@ -210,10 +224,12 @@ public sealed class AchievementService
         if (movies.Length == 0) return 0;
 
         var data = _userData.GetUserDataBatch(movies, user);
-        return movies.Count(movie => data.TryGetValue(movie.Id, out var state) && state.Played);
+        var watched = movies.Where(movie => data.TryGetValue(movie.Id, out var state) && state.Played).ToArray();
+        foreach (var movie in watched) tally(movie);
+        return watched.Length;
     }
 
-    private int CountWatchedSeries(User user)
+    private int CountWatchedSeries(User user, Action<BaseItem> tally)
     {
         var seriesQuery = new InternalItemsQuery(user)
         {
@@ -261,7 +277,9 @@ public sealed class AchievementService
             try
             {
                 var key = series.GetPresentationUniqueKey();
-                return !string.IsNullOrWhiteSpace(key) && watchedKeys.Contains(key);
+                if (string.IsNullOrWhiteSpace(key) || !watchedKeys.Contains(key)) return false;
+                tally(series);
+                return true;
             }
             catch (Exception ex)
             {
