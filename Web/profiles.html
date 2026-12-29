@@ -1176,6 +1176,18 @@
                     #BeeFlixProfilesPage .bf-review-author-line a:hover { color:var(--bf-accent-strong); text-decoration:underline; }
                     #BeeFlixProfilesPage .bf-member-tag.is-compact { margin:0 .15rem; padding:.16rem .45rem; font-size:.68rem; vertical-align:middle; }
                     #BeeFlixProfilesPage .bf-profile-identity-meta { display:flex; align-items:center; gap:.5rem; margin-top:.45rem; }
+                    #BeeFlixProfilesPage.bf-view-profile .bf-profile-identity {
+                      max-width: 100%;
+                      text-align: center;
+                    }
+                    #BeeFlixProfilesPage.bf-view-profile .bf-profile-identity-meta {
+                      justify-content: center;
+                    }
+                    #BeeFlixProfilesPage .bf-profile-identity-meta > .bf-member-tag {
+                      box-sizing: border-box;
+                      white-space: normal;
+                      overflow-wrap: anywhere;
+                    }
                     #BeeFlixProfilesPage .bf-edit-profile-button { border-color:rgba(242,201,76,.4); }
                     #BeeFlixProfilesPage .bf-rewards-section { margin-top:1.5rem; padding-top:1rem; border-top:1px solid var(--jf-palette-divider, rgba(128,128,128,.2)); }
                     #BeeFlixProfilesPage .bf-rewards-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:.7rem; }
