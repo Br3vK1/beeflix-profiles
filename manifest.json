@@ -8,6 +8,14 @@
     "owner": "Br3vK1",
     "versions": [
       {
+        "version": "2.0.0.0",
+        "changelog": "Profiles 2.0 for Jellyfin 12. Customize a cinematic backdrop, bio, accent color, five favorites and three featured achievements. Reorder or hide showcases, discover members, and explore a genre chart built from viewing history. Restores native navigation and adds responsive mobile layouts. Tested with simulated library data. Back up your plugin configuration before updating.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Br3vK1/beeflix-profiles/releases/download/v2.0.0.0/BeeFlixProfiles-jellyfin12.zip",
+        "checksum": "66fd9bbcd015f6fd1daeb764ceddce17",
+        "timestamp": "2026-12-29T15:01:44.382Z"
+      },
+      {
         "version": "1.0.5.0",
         "changelog": "Add equipped member labels and profile links to Jellyfin Enhanced Activity rows, including active streams and watch history. Preserve filters and media links. Requires Jellyfin 12. Tested with simulated Activity rows.",
         "targetAbi": "12.0.0.0",
