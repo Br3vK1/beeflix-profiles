@@ -36,7 +36,7 @@ public static class RewardCatalog
 
     public static RewardDefinition? Find(string? rewardId) =>
         string.Equals(rewardId, DefaultId, StringComparison.OrdinalIgnoreCase)
-            ? new RewardDefinition(DefaultId, "Community Member", "A member of the BeeFlix community.", "#F2C94C", "default")
+            ? new RewardDefinition(DefaultId, Plugin.Instance?.Configuration.MemberName ?? "Community Member", "A member of the BeeFlix community.", Plugin.Instance?.Configuration.MemberColor ?? "#F2C94C", "default")
             : All.FirstOrDefault(item => string.Equals(item.Id, rewardId, StringComparison.OrdinalIgnoreCase));
 }
 

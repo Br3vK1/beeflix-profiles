@@ -271,7 +271,7 @@ public sealed partial class ProfilesController : ControllerBase
             {
                 userId = targetId.ToString("N"),
                 equipped = new { id = equipped.Id, name = equipped.Name, color = equipped.Color },
-                defaultReward = new { id = RewardCatalog.DefaultId, name = "Community Member", color = "#F2C94C" },
+                defaultReward = new { id = RewardCatalog.DefaultId, name = Plugin.Instance!.Configuration.MemberName, color = Plugin.Instance.Configuration.MemberColor },
                 rewards
             });
         }

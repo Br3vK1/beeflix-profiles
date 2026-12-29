@@ -443,7 +443,7 @@
         dataType: 'json'
       });
       list.replaceChildren();
-      const options = [{ id: 'community-member', name: 'Community Member', color: '#F2C94C', unlocked: true, description: 'The classic BeeFlix member title.' }, ...(data.rewards || [])];
+      const options = [{ id: 'community-member', name: data.defaultReward?.name || 'Community Member', color: data.defaultReward?.color || '#F2C94C', unlocked: true, description: 'The classic BeeFlix member title.' }, ...(data.rewards || [])];
       options.forEach(reward => {
         const row = document.createElement('button');
         row.type = 'button';

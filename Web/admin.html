@@ -33,6 +33,7 @@
 <label>Label description<input data-f="blurb" maxlength="200"></label>
 <div class="actions"><small>Preview</small><span data-k="preview"></span></div>
 </section>
+<section><h2>Default member label</h2><div class="pair"><label>Label<input data-k="member" required maxlength="40"></label><label>Color<input type="color" data-k="color"></label></div></section>
 <section><h2>Removed titles</h2>
 <p data-k="state"></p>
 <label>TMDB read access token or v3 API key<input type="password" data-k="key" autocomplete="new-password" maxlength="4096" placeholder="Leave blank to keep current credential"></label>
@@ -76,6 +77,7 @@ k('undo').onclick=()=>{if(Number(pick.value)>=existing){items.splice(Number(pick
 function busy(v){q('fieldset').disabled=v;q('button[type=submit]').disabled=v}
 function load(data,i){
   items=data.items;revision=data.revision;existing=items.length;
+  k('member').value=data.memberName||'Community Member';k('color').value=data.memberColor||'#f2c94c';
   k('state').textContent=data.configured?'TMDB credential saved.':'No TMDB credential saved.';
   k('key').value='';k('clear').checked=false;show(i);busy(false);
 }
@@ -88,7 +90,7 @@ form.onsubmit=async ev=>{
   busy(true);status.textContent='Saving…';
   try{
     const data=await ApiClient.ajax({type:'POST',url,contentType:'application/json',dataType:'json',
-      data:JSON.stringify({items,revision,credential:k('key').value.trim(),clear:k('clear').checked})});
+      data:JSON.stringify({items,revision,memberName:k('member').value,memberColor:k('color').value,credential:k('key').value.trim(),clear:k('clear').checked})});
     load(data,i);status.textContent='Changes saved';
   }catch(e){busy(false);status.textContent=e.status===409?'Settings changed elsewhere. Reload before editing.':'Save failed. Check the credential and milestone fields.'}
 };

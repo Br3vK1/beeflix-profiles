@@ -27,6 +27,8 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 public sealed class PluginConfiguration : BasePluginConfiguration
 {
     public List<Milestone> CustomMilestones { get; set; } = [];
+    public string MemberName {get;set;} = "Community Member";
+    public string MemberColor {get;set;} = "#F2C94C";
     public int CatalogRevision { get; set; }
     public bool Enabled { get; set; } = true;
     public int MaximumReviewsPerPage { get; set; } = 50;

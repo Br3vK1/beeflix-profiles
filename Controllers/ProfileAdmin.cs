@@ -29,6 +29,8 @@ public sealed partial class ProfilesController
         public int Revision {get;set;}
         public Milestone[] Items {get;set;} = [];
         public string? Credential {get;set;}
+        public string MemberName {get;set;} = "";
+        public string MemberColor {get;set;} = "";
         public bool Clear {get;set;}
     }
 
@@ -36,6 +38,7 @@ public sealed partial class ProfilesController
     {
         SetNoCacheHeaders();
         return Ok(new { revision=Plugin.Instance!.Configuration.CatalogRevision,
+            memberName=Plugin.Instance.Configuration.MemberName, memberColor=Plugin.Instance.Configuration.MemberColor,
             configured=ReviewMetadata.Configured, items=Milestone.Current().Select(m=>new {
                 id=m.Id,name=m.Name,description=m.Description,category=m.Category,threshold=m.Threshold,
                 label=m.Label,blurb=m.Blurb,color=m.Color
@@ -55,6 +58,8 @@ public sealed partial class ProfilesController
     {
         var key=request.Credential?.Trim()??"";
         var items=request.Items;
+        if (string.IsNullOrWhiteSpace(request.MemberName) || request.MemberName.Length>40 ||
+            !System.Text.RegularExpressions.Regex.IsMatch(request.MemberColor??"", @"\A#[0-9a-fA-F]{6}\z")) return BadRequest();
         if (items is null || items.Length>200 || items.Any(m=>m is null || !m.Valid())
             || items.Select(m=>m.Id).Distinct().Count()!=items.Length
             || (key.Length>0 && (request.Clear || !ReviewMetadata.Valid(key)))) return BadRequest();
@@ -64,6 +69,8 @@ public sealed partial class ProfilesController
             if (cfg.CatalogRevision!=request.Revision) return Conflict();
             if (Milestone.Current().Any(m=>!items.Any(n=>n.Id==m.Id))) return BadRequest();
             if (request.Clear || key.Length>0) ReviewMetadata.SetKey(key);
+            cfg.MemberName=request.MemberName.Trim();
+            cfg.MemberColor=request.MemberColor!;
             cfg.CustomMilestones=items.ToList();
             cfg.CatalogRevision++;
             plugin.UpdateConfiguration(cfg);
