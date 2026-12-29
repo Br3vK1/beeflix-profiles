@@ -1,8 +1,8 @@
-name: Publish BeeFlix Profiles 1.0 Preview
+name: Publish BeeFlix Profiles 1.0.3.0
 
 on:
   push:
-    branches: ["feature/1.0-rewards-identity-activity"]
+    branches: ["fix/preroll-exclusions-1.0.3"]
 
 permissions:
   contents: write
@@ -10,7 +10,7 @@ permissions:
 jobs:
   publish-preview:
     # Publishing is intentionally gated to one explicit commit message.
-    if: ${{ github.event.head_commit.message == 'Publish 1.0.0 preview from CI' }}
+    if: ${{ github.event.head_commit.message == 'Publish BeeFlix Profiles 1.0.3.0' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out tested source
@@ -31,7 +31,7 @@ jobs:
         run: dotnet restore BeeFlix.Profiles.csproj
 
       - name: Build and publish
-        run: dotnet publish BeeFlix.Profiles.csproj --configuration Release --output ./publish -p:Version="1.0.0-preview" -p:AssemblyVersion="1.0.0.0" -p:FileVersion="1.0.0.0"
+        run: dotnet publish BeeFlix.Profiles.csproj --configuration Release --output ./publish -p:Version="1.0.3.0" -p:AssemblyVersion="1.0.3.0" -p:FileVersion="1.0.3.0"
 
       - name: Package plugin and calculate catalog checksum
         shell: bash
@@ -43,35 +43,29 @@ jobs:
           {
             "guid": "db13b58d-c0e2-4d13-a27a-9e6b8f3b4f21",
             "name": "BeeFlix Profiles",
-            "version": "1.0.0-preview",
+            "version": "1.0.3.0",
             "targetAbi": "12.0.0.0"
           }
           EOF
           (cd ./package/BeeFlixProfiles && zip -r ../../BeeFlixProfiles-jellyfin12.zip .)
           echo "PLUGIN_MD5=$(md5sum ./BeeFlixProfiles-jellyfin12.zip | awk '{print $1}')" >> "$GITHUB_ENV"
 
-      - name: Publish or update GitHub preview release
+      - name: Publish and verify GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: v1.0.0-preview
+          TAG_NAME: v1.0.3.0
         shell: bash
         run: |
           set -euo pipefail
           cat > release-notes.md <<'EOF'
-          BeeFlix Profiles 1.0.0 preview.
-
-          Adds the achievement reward catalog, equip/unequip validation, member identity API, reward badges and profile links in BeeFlix activity/reviews, and the optional Jellyfin Enhanced review identity injector. This is a prerelease for Jellyfin 12 (target ABI 12.0.0.0). Back up the existing plugin DLL and configuration before upgrading. Live Jellyfin testing is required before stable release.
+          Exclude Projectionist prerolls from watched movie counts, achievement progress, profile and community activity, and profile artwork. Existing achievement unlocks and Jellyfin playback data are preserved. Requires Jellyfin 12. Build and simulated UI checks passed. Live playback testing is pending.
           EOF
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" ./BeeFlixProfiles-jellyfin12.zip --clobber
-            gh release edit "$TAG_NAME" --title "BeeFlix Profiles 1.0.0 Preview" --prerelease --notes-file release-notes.md
-          else
-            gh release create "$TAG_NAME" ./BeeFlixProfiles-jellyfin12.zip \
-              --target "$GITHUB_SHA" \
-              --title "BeeFlix Profiles 1.0.0 Preview" \
-              --prerelease \
-              --notes-file release-notes.md
-          fi
+          unzip -t BeeFlixProfiles-jellyfin12.zip
+          gh release create "$TAG_NAME" ./BeeFlixProfiles-jellyfin12.zip --target "$GITHUB_SHA" --title "BeeFlix Profiles 1.0.3.0" --notes-file release-notes.md
+          mkdir verify
+          gh release download "$TAG_NAME" -p BeeFlixProfiles-jellyfin12.zip -D verify
+          cmp BeeFlixProfiles-jellyfin12.zip verify/BeeFlixProfiles-jellyfin12.zip
+          echo "$PLUGIN_MD5  verify/BeeFlixProfiles-jellyfin12.zip" | md5sum -c -
 
       - name: Check out plugin catalog
         uses: actions/checkout@v4
@@ -79,7 +73,7 @@ jobs:
           ref: main
           path: catalog-repo
 
-      - name: Add preview to Jellyfin plugin catalog
+      - name: Add release to Jellyfin plugin catalog
         working-directory: catalog-repo
         env:
           PLUGIN_MD5: ${{ env.PLUGIN_MD5 }}
@@ -88,21 +82,21 @@ jobs:
           const fs = require('fs');
           const file = 'manifest.json';
           const pluginGuid = 'db13b58d-c0e2-4d13-a27a-9e6b8f3b4f21';
-          const version = '1.0.0-preview';
-          const releaseUrl = 'https://github.com/Br3vK1/beeflix-profiles/releases/download/v1.0.0-preview/BeeFlixProfiles-jellyfin12.zip';
+          const version = '1.0.3.0';
+          const releaseUrl = 'https://github.com/Br3vK1/beeflix-profiles/releases/download/v1.0.3.0/BeeFlixProfiles-jellyfin12.zip';
           const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
           const plugin = manifest.find(p => p.guid === pluginGuid);
           if (!plugin) throw new Error('BeeFlix Profiles entry was not found in the plugin catalog.');
           const entry = {
             version,
-            changelog: 'PREVIEW: Adds unlockable member rewards, equipped profile titles, reward badges, profile identity links, and optional Jellyfin Enhanced review integration. Requires Jellyfin 12 (ABI 12.0.0.0). Back up the existing plugin and configuration before upgrading; live testing is still required.',
+            changelog: 'Exclude Projectionist prerolls from watched movie counts, achievement progress, profile and community activity, and profile artwork. Existing achievement unlocks and Jellyfin playback data are preserved. Requires Jellyfin 12. Build and simulated UI checks passed. Live playback testing is pending.',
             targetAbi: '12.0.0.0',
             sourceUrl: releaseUrl,
             checksum: process.env.PLUGIN_MD5,
             timestamp: new Date().toISOString()
           };
           if (!entry.checksum || !/^[a-f0-9]{32}$/i.test(entry.checksum)) throw new Error('Could not calculate a valid MD5 checksum for the ZIP.');
-          plugin.versions = [entry, ...(plugin.versions || []).filter(v => v.version !== version)].slice(0, 10);
+          plugin.versions = [entry, ...(plugin.versions || []).filter(v => v.version !== version)];
           fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');
           NODE
 
@@ -115,5 +109,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.json
-          git commit -m "Add BeeFlix Profiles 1.0.0 preview to catalog"
+          git commit -m "Add BeeFlix Profiles 1.0.3.0 to catalog"
           git push origin HEAD:main
