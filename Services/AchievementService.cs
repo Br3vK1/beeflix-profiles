@@ -175,8 +175,10 @@ public sealed class AchievementService
             ?.Name;
     }
 
+    private static readonly Guid IntroId = new("6878733611ee34d990d5407abaecc193");
+
     internal static bool IsPreroll(BaseItem item) =>
-        item.Id == Guid.Parse("6878733611ee34d990d5407abaecc193") ||
+        item.Id == IntroId ||
         item.Path?.StartsWith("/media/prerolls/", StringComparison.Ordinal) == true;
 
     private int CountWatchedMovies(User user)
