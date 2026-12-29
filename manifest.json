@@ -8,12 +8,12 @@
     "owner": "Br3vK1",
     "versions": [
       {
-        "version": "2.1.0.0",
+        "version": "2.1.0.1",
         "changelog": "New Community home with searchable profile cards, activity filters, featured shared favorites, and a responsive mobile carousel. Fixes member lookup in the activity feed. Requires Jellyfin 12.",
-        "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/Br3vK1/beeflix-profiles/releases/download/v2.1.0.0/BeeFlixProfiles-jellyfin12.zip",
-        "checksum": "4d3b97a1d493eb38e9bb3c293ff9367c",
-        "timestamp": "2026-12-29T15:19:55.479Z"
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Br3vK1/beeflix-profiles/releases/download/v2.1.0.1/BeeFlixProfiles-jellyfin12.zip",
+        "checksum": "b98bb96982fc2cee4feef9dba07cd9bd",
+        "timestamp": "2026-12-29T15:21:02.210Z"
       },
       {
         "version": "2.0.0.0",
