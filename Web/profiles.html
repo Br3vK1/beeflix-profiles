@@ -1029,10 +1029,7 @@
 
 
                     /* 0.8.1: native Jellyfin navigation is replaced only while BeeFlix is visible. */
-                    body.bf-beeflix-page-active:not(.bf-beeflix-profile-active) .skinHeader,
-                    body.bf-beeflix-page-active:not(.bf-beeflix-profile-active) .skinHeader-withBackground {
-                        display: none !important;
-                    }
+                    
                     body.bf-beeflix-page-active .skinHeader + .skinBody,
                     body.bf-beeflix-page-active .skinBody {
                         top: 0 !important;
@@ -1207,6 +1204,16 @@
                     @media(max-width:600px) { #BeeFlixProfilesPage .bf-rewards-grid { grid-template-columns:1fr; } }
 
 /* Profiles 2.0 */
+#BeeFlixProfilesPage:not(.bf-view-profile) .bf-app-topbar {
+  top:calc(64px + env(safe-area-inset-top))!important;
+  position:absolute!important;z-index:50!important;
+}
+#BeeFlixProfilesPage:not(.bf-view-profile) .bf-app-topbar-spacer {
+  height:calc(126px + env(safe-area-inset-top))!important;
+}
+#BeeFlixProfilesPage:not(.bf-view-profile) .bf-app-topbar-brand {visibility:hidden}
+body.bf-beeflix-page-active .skinHeader .headerTabs {display:none!important}
+
 body.bf-beeflix-page-active.bf-beeflix-profile-active .skinHeader {
   background:linear-gradient(#07101c99,transparent)!important;box-shadow:none!important;backdrop-filter:none!important;
 }

@@ -1050,8 +1050,8 @@
     input.oninput();input.focus();
   }
   const widgetNames={favorites:'All-Time Favorites',taste:'Taste Profile',awards:'Featured Achievements'};
-  function art(id,wide=false){
-    return ApiClient.getUrl('/Items/'+encodeURIComponent(id)+'/Images/'+(wide?'Backdrop?maxWidth=2400':'Primary?maxWidth=480')+'&quality=90');
+  function art(id,wide=false,index=0){
+    return ApiClient.getUrl('/Items/'+encodeURIComponent(id)+'/Images/'+(wide?'Backdrop/'+index+'?maxWidth=2400':'Primary?maxWidth=480')+'&quality=90');
   }
   function tasteChart(values) {
     const panel=el('section','v-taste v-glass'),top=el('div','v-row');
@@ -1100,7 +1100,10 @@
     input('color','Accent color',s.accent,v=>s.accent=v);
     box.append(el('h3','','Banner & favorites'));
     const preview=el('img','v-preview'),chosen=el('div'),results=el('div','v-results');
-    box.append(preview,btn('Use automatic backdrop',()=>{s.banner='';refresh()}));
+    const versions=el('select');versions.setAttribute('aria-label','Backdrop image');
+    let activeBanner=null;
+    versions.onchange=()=>{s.backdropIndex=Number(versions.value);refresh()};
+    box.append(preview,versions,btn('Use automatic backdrop',()=>{s.banner='';s.backdropIndex=0;refresh()}));
     const focus=input('range','Banner position on mobile',s.focus,v=>{s.focus=Number(v);preview.style.objectPosition=v+'% center'});
     focus.min=0;focus.max=100;
     function ordered(target,ids,title,remove){
@@ -1131,7 +1134,7 @@
             const id=normalizeId(m.Id);if(hidden.has(id))continue;
             const row=el('div','v-row'),img=el('img');img.src=art(id);img.alt='';img.loading='lazy';
             row.append(img,el('strong','',m.Name+(m.ProductionYear?' ('+m.ProductionYear+')':'')),
-              btn('Banner',()=>{s.banner=id;s.titles[id]=m.Name;refresh()}),
+              btn('Banner',()=>{s.banner=id;s.backdropIndex=0;s.titles[id]=m.Name;refresh()}),
               btn('+ Fav',()=>{
                 if(s.favorites.includes(id))return;
                 if(s.favorites.length>=5){count.textContent='Remove a favorite to add another.';count.scrollIntoView({block:'nearest'});return}
@@ -1150,7 +1153,17 @@
     pin.onchange=()=>{if(pin.value&&s.pins.length<3)s.pins.push(pin.value);refresh()};
     function refresh(){
       preview.hidden=!s.banner;focus.disabled=!s.banner;
-      if(s.banner){preview.onerror=()=>{preview.onerror=null;preview.src=art(s.banner)};preview.src=art(s.banner,true);preview.alt=s.titles[s.banner]||'Banner';preview.style.objectPosition=s.focus+'% center'}
+      if(activeBanner!==s.banner){
+        const id=activeBanner=s.banner;versions.hidden=true;
+        if(id) ApiClient.ajax({type:'GET',url:ApiClient.getUrl('/Users/'+encodeURIComponent(member.userId)+'/Items/'+encodeURIComponent(id)),dataType:'json'}).then(item=>{
+          if(id!==activeBanner||!box.isConnected)return;
+          const count=Math.min(item.BackdropImageTags?.length||0,1000);
+          if(count<2)return;
+          versions.replaceChildren(...Array.from({length:count},(_,i)=>new Option('Backdrop '+(i+1)+' of '+count,String(i))));
+          versions.value=String(s.backdropIndex||0);versions.hidden=false;
+        }).catch(()=>{});
+      }
+      if(s.banner){preview.onerror=()=>{preview.onerror=null;preview.src=art(s.banner)};preview.src=art(s.banner,true,s.backdropIndex||0);preview.alt=s.titles[s.banner]||'Banner';preview.style.objectPosition=s.focus+'% center'}
       count.textContent='Favorites · '+s.favorites.length+' / 5';
       ordered(chosen,s.favorites,id=>s.titles[id],'Remove');
       ordered(pins,s.pins,id=>achievements.find(a=>a.id===id)?.name||'Unavailable','Unpin');
@@ -1186,7 +1199,7 @@
     const hero=el('div','v-hero');
     const banner=s.banner||s.favorites[0]||heroBackdropIds[0];
     if(banner){
-      const bg=el('img','v-bg');bg.src=art(banner,true);bg.alt='';bg.style.objectPosition=s.focus+'% center';
+      const bg=el('img','v-bg');bg.src=art(banner,true,s.banner?s.backdropIndex||0:0);bg.alt='';bg.style.objectPosition=s.focus+'% center';
       bg.onerror=()=>{bg.onerror=()=>bg.remove();bg.src=art(banner)};
       hero.append(bg);
     }

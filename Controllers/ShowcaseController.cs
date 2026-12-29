@@ -37,7 +37,7 @@ public sealed partial class ProfilesController
             s=Plugin.Instance.Configuration.Showcases.FirstOrDefault(x=>x.Owner==id) ?? new Showcase { Layout=["favorites","taste","awards"] };
         var titles=ShowcaseMedia(viewerId,s);
         return Ok(new {
-            bio=s.Bio,accent=s.Accent,focus=s.Focus,pins=s.Pins,layout=s.Layout,
+            bio=s.Bio,backdropIndex=s.BackdropIndex,accent=s.Accent,focus=s.Focus,pins=s.Pins,layout=s.Layout,
             banner=titles.ContainsKey(s.Banner)?s.Banner.ToString("N"):"",
             favorites=s.Favorites.Where(titles.ContainsKey).Select(i=>i.ToString("N")).ToArray(),
             titles=titles.ToDictionary(p=>p.Key.ToString("N"),p=>p.Value)
@@ -52,7 +52,7 @@ public sealed partial class ProfilesController
         if(id==Guid.Empty || _users.GetUserById(id) is null) return Unauthorized();
         if(plugin is null || !plugin.Configuration.Enabled) return NotFound();
         if(s.Bio is null || s.Bio.Length>160 || !Regex.IsMatch(s.Accent??"", @"\A#[a-fA-F0-9]{6}\z")
-            || s.Focus is <0 or >100 || s.Favorites is null || s.Favorites.Count>5 || s.Favorites.Contains(Guid.Empty)
+            || s.BackdropIndex is <0 or >999 || s.Focus is <0 or >100 || s.Favorites is null || s.Favorites.Count>5 || s.Favorites.Contains(Guid.Empty)
             || s.Favorites.Distinct().Count()!=s.Favorites.Count || s.Pins is null || s.Pins.Count>3
             || s.Pins.Distinct().Count()!=s.Pins.Count || s.Layout is null || s.Layout.Count>3
             || s.Layout.Distinct().Count()!=s.Layout.Count || s.Layout.Any(k=>k is not ("favorites" or "taste" or "awards"))) return BadRequest();

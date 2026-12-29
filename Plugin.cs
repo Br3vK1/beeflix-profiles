@@ -52,6 +52,7 @@ public sealed class Showcase
     public string Accent {get;set;} = "#83E6FF";
     public List<Guid> Favorites {get;set;} = [];
     public Guid Banner {get;set;}
+    public int BackdropIndex {get;set;}
     public int Focus {get;set;} = 50;
     public List<string> Pins {get;set;} = [];
     public List<string> Layout {get;set;} = [];
