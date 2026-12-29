@@ -8,6 +8,14 @@
     "owner": "Br3vK1",
     "versions": [
       {
+        "version": "2.1.0.2",
+        "changelog": "Fix cropped Community pages, add smooth member navigation arrows and a Back to Community button in the profile navbar. Requires Jellyfin 12.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Br3vK1/beeflix-profiles/releases/download/v2.1.0.2/BeeFlixProfiles-jellyfin12.zip",
+        "checksum": "51fe71f804edc14c5d477c391b481ead",
+        "timestamp": "2026-12-29T15:35:09.285Z"
+      },
+      {
         "version": "2.1.0.1",
         "changelog": "New Community home with searchable profile cards, activity filters, featured shared favorites, and a responsive mobile carousel. Fixes member lookup in the activity feed. Requires Jellyfin 12.",
         "targetAbi": "12.0.0.0",
