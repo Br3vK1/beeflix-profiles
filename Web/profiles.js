@@ -1,15 +1,7 @@
 (() => {
   'use strict';
 
-  // Jellyfin's SPA can retain previous plugin-page DOM nodes during navigation.
-  // Always bind this script instance to the newest visible BeeFlix page root.
-  const pageRoots = Array.from(document.querySelectorAll('#BeeFlixProfilesPage'));
-  const pageRoot = pageRoots.filter(root =>
-    root.isConnected &&
-    root.getClientRects().length > 0 &&
-    getComputedStyle(root).visibility !== 'hidden' &&
-    !root.closest('[hidden]')
-  ).at(-1) || pageRoots.at(-1);
+  function mount(pageRoot) {
   if (!pageRoot) {
     console.error('[BeeFlix Profiles] No active Community page root was found.');
     return;
@@ -52,7 +44,9 @@
     console.info('[BeeFlix Profiles] This page instance is already initialized; skipping duplicate execution.');
     return;
   }
-  previousInstance?.cleanup?.();
+  window.__bfCurrentProfile?.cleanup();
+  let disposed=false;
+  const pickerHome=memberPicker?.parentElement;
   window.BeeFlixProfilesPageInitialized = true;
 
   let activeView = 'community';
@@ -107,6 +101,7 @@
     }
   }
   function syncBeeFlixHeaderState() {
+    if(disposed)return;
     const active = isBeeFlixPageVisible();
     syncCommunityBack(active);
     if (document.body.classList.contains('bf-beeflix-page-active') !== active) {
@@ -124,14 +119,6 @@
       delete themeMeta.dataset.bfOriginalTheme;
     }
   }
-  const pageVisibilityObserver = new MutationObserver(syncBeeFlixHeaderState);
-  pageVisibilityObserver.observe(document.body, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: ['class', 'style', 'hidden', 'aria-hidden']
-  });
-  window.addEventListener('hashchange', syncBeeFlixHeaderState);
   syncBeeFlixHeaderState();
 
   appBack.addEventListener('click', () => {
@@ -141,6 +128,7 @@
   });
 
   function setActiveView(view) {
+    if(disposed)return;
     activeView = ['profile', 'achievements'].includes(view) ? view : 'community';
     syncCommunityBack(isBeeFlixPageVisible());
     const showProfile = activeView !== 'community';
@@ -377,6 +365,7 @@
   }
 
   function selectMember(member, options = {}) {
+    if(disposed)return;
     if(activeView==='community' && hubPage?.root.isConnected){
       const positions=[];
       for(let node=feedContainer.parentElement;node;node=node.parentElement){
@@ -1612,6 +1601,7 @@
   }
 
   async function loadProfile(member, append) {
+    if(disposed)return;
     const id = member.userId;
     const requestId = ++profileRequestSequence;
     const isSameProfile = normalizeId(profileState.userId) === normalizeId(id);
@@ -1743,6 +1733,7 @@
     try {
       const endpoint = ApiClient.getUrl('/BeeFlixProfiles/users');
       const data = await ApiClient.ajax({ type: 'GET', url: endpoint, dataType: 'json' });
+      if(disposed)return;
       const source = Array.isArray(data.members) ? data.members : [];
       members = source
         .filter(member => member && typeof member.userId === 'string' && typeof member.userName === 'string')
@@ -1781,6 +1772,7 @@
       setActiveView('community');
       loadCommunityFeed(false);
     } catch (error) {
+      if(disposed)return;
       console.error('[BeeFlix Profiles] Failed to load member directory:', error);
       feedContainer.replaceChildren(el('p','bc-note','Could not load members.'), btn('Retry',()=>loadMembers()));
       selectedName.textContent = 'Could not load members';
@@ -1813,22 +1805,32 @@
     const parts = getHashParts();
     if (!pageRoot.isConnected || parts.params.get('pageUrl') !== '/BeeFlixProfiles/page') return;
     const target = normalizeId(requestedProfileId());
-    if (!target || normalizeId(selectedMember?.userId) === target) return;
+    if(!target){if(selectedMember)showCommunity();return}
+    if(normalizeId(selectedMember?.userId)===target)return;
     const member = members.find(m => normalizeId(m.userId) === target);
     if (member) selectMember(member, {updateUrl:false});
   }
   window.addEventListener('hashchange', onActivityProfileLink);
   instanceMap.set(pageRoot, {
+    root:pageRoot,sync:syncBeeFlixHeaderState,
     status,
     profileContainer,
     pickerToggle,
     memberList,
     cleanup: () => {
+      if(disposed)return;
+      disposed=true;
+      ++profileRequestSequence;++activityRequestSequence;
+      instanceMap.delete(pageRoot);
+      window.__bfCurrentProfile=null;
+      if(pickerHome && pageRoot.contains(pickerHome) && appTopbar.contains(memberPicker))pickerHome.appendChild(memberPicker);
+      pageRoot.classList.remove('bf-view-community','bf-view-profile','bf-view-achievements');
+      feedContainer.replaceChildren();profileContainer.replaceChildren();
       document.removeEventListener('click', onDocumentClick);
       document.removeEventListener('keydown', onDocumentKeydown);
       window.removeEventListener('hashchange', onActivityProfileLink);
       clearInterval(hubTimer);hubRequest++;
-      hubPage?.dispose();pageVisibilityObserver.disconnect();
+      hubPage?.dispose();
       window.removeEventListener('hashchange', syncBeeFlixHeaderState);
       document.body.classList.remove('bf-beeflix-page-active', 'bf-beeflix-profile-active');
       const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -1841,9 +1843,13 @@
     }
   });
 
+  window.__bfCurrentProfile=instanceMap.get(pageRoot);
   if(!requestedProfileId()){
     setActiveView('community');
     feedContainer.append(el('div','bc-skeleton'));
   }
   loadMembers();
+  }
+  window.__bfMount213=mount;
+  if(!window.__bfPageLoader213)mount(Array.from(document.querySelectorAll('#BeeFlixProfilesPage')).filter(n=>n.getClientRects().length).at(-1));
 })();

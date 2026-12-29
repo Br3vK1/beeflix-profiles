@@ -1421,6 +1421,8 @@ body.bf-beeflix-page-active:has(#BeeFlixProfilesPage.bf-view-community) .skinHea
 .skinHeader .headerLeft:has(>.bc-return) :is(.pageTitle,.headerBackButton){display:none!important}
 @media(max-width:600px){.bc-return{padding:0 10px;gap:4px;margin:0 2px;font-size:12px}.bc-return:before{width:6px;height:6px}}
 @media(max-width:430px){.bc-return:not(.bc-fixed) span{display:none}.bc-return:not(.bc-fixed){padding-left:14px}}
+#BeeFlixProfilesPage:not(.bf-view-community):not(.bf-view-profile):not(.bf-view-achievements) .bf-brand-header{display:none!important}
+#BeeFlixProfilesPage:not(.bf-view-community):not(.bf-view-profile):not(.bf-view-achievements) .bf-directory-card:not(:has(.bf-error,button[role=alert])){visibility:hidden}
 </style>
 
                 <main class="bf-wrap">
@@ -1431,7 +1433,7 @@ body.bf-beeflix-page-active:has(#BeeFlixProfilesPage.bf-view-community) .skinHea
                             <h1>Movies are better shared.</h1>
                             <p class="bf-muted">See what your people have watched, reviewed, and achieved.</p>
                         </div>
-                        <div class="bf-brand-tag"><span class="material-icons">auto_awesome</span> Your crew, your taste <span id="bf-build-version" class="bf-build-version">Build 0.8.5</span></div>
+                        <div class="bf-brand-tag"><span class="material-icons">auto_awesome</span> Your crew, your taste <span id="bf-build-version" class="bf-build-version">Build 2.1.0.3</span></div>
                     </header>
 
                     <section class="bf-card bf-directory-card" aria-labelledby="bf-profile-lookup-title">

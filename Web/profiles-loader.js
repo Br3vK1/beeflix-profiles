@@ -1,58 +1,57 @@
+// Jellyfin can keep multiple Plugin Pages fragments mounted. Only one may own the header.
 (() => {
   'use strict';
-
-  const pageSelector = '#BeeFlixProfilesPage';
-
-  function setStatus(root, message, isError) {
-    const status = root.querySelector('#bf-status');
-    if (!status) return;
-    status.textContent = message;
-    if (isError) status.classList.add('bf-error');
+  if (window.__bfPageLoader213) return;
+  window.__bfPageLoader213 = true;
+  let frame=0, loading=false, failed=null;
+  function schedule(){
+    if(!frame)frame=requestAnimationFrame(scan);
   }
-
-  function initializePage(root) {
-    if (!root || root.dataset.bfScriptState === 'loading' || root.dataset.bfScriptState === 'loaded') return;
-    root.dataset.bfScriptState = 'loading';
-
-    window.BeeFlixProfilesPageInitialized = false;
-
-    const script = document.createElement('script');
-    script.async = true;
-    script.dataset.beeflixVersion = '2.1.0.2';
-    script.src = window.ApiClient && typeof window.ApiClient.getUrl === 'function'
-      ? window.ApiClient.getUrl('/BeeFlixProfiles/profiles.js?v=2.1.0.2')
-      : '/BeeFlixProfiles/profiles.js?v=2.1.0.2';
-
-    script.onload = () => {
-      root.dataset.bfScriptState = window.BeeFlixProfilesPageInitialized ? 'loaded' : 'error';
-      if (!window.BeeFlixProfilesPageInitialized) {
-        setStatus(root, 'BeeFlix Community script loaded but did not initialize. Build 2.1.0.2; check the browser console for the exact cause.', true);
-      }
-    };
-    script.onerror = () => {
-      root.dataset.bfScriptState = 'error';
-      setStatus(root, 'Could not load BeeFlix Community JavaScript (build 2.1.0.2). Check the Jellyfin server logs.', true);
-    };
+  function visible(root){
+    if(!root.getClientRects().length || root.closest('[hidden],[aria-hidden="true"]'))return false;
+    const style=getComputedStyle(root);
+    return style.visibility!=='hidden' && root.querySelector('#bf-member-list');
+  }
+  function scan(){
+    frame=0;
+    const root=Array.from(document.querySelectorAll('#BeeFlixProfilesPage')).filter(visible).at(-1);
+    const current=window.__bfCurrentProfile;
+    if(current && (current.root!==root || current.status!==root?.querySelector('#bf-status') ||
+       current.profileContainer!==root?.querySelector('#bf-profile-result') ||
+       current.memberList!==root?.querySelector('#bf-member-list') ||
+       current.pickerToggle!==root?.querySelector('#bf-member-picker-toggle'))) current.cleanup();
+    if(!root || !window.ApiClient)return;
+    if(window.__bfCurrentProfile){window.__bfCurrentProfile.sync();return}
+    const status=root.querySelector('#bf-status');
+    if(!status || failed===status || loading)return;
+    function error(){
+      failed=status;status.classList.add('bf-error');
+      const retry=document.createElement('button');
+      retry.textContent='Retry Community';
+      retry.onclick=()=>{failed=null;retry.remove();schedule()};
+      status.textContent='Could not open BeeFlix Community. ';
+      status.append(retry);
+      root.classList.remove('bf-view-community','bf-view-profile','bf-view-achievements');
+    }
+    if(window.__bfMount213){
+      try{window.__bfMount213(root);if(!window.__bfCurrentProfile)error()}
+      catch(e){console.error('[BeeFlix] Could not mount profiles',e);error()}
+      return;
+    }
+    loading=true;
+    const script=document.createElement('script');
+    script.src=window.ApiClient.getUrl('/BeeFlixProfiles/profiles.js?v=2.1.0.3');
+    script.onload=()=>{loading=false;script.remove();if(!window.__bfMount213)error();schedule()};
+    script.onerror=()=>{loading=false;script.remove();error();schedule()};
     document.head.appendChild(script);
   }
-
-  function scanForPage() {
-    if (!window.document) return;
-    const roots = Array.from(document.querySelectorAll(pageSelector));
-    const root = roots.filter(candidate =>
-      candidate.isConnected &&
-      candidate.getClientRects().length > 0 &&
-      getComputedStyle(candidate).visibility !== 'hidden' &&
-      !candidate.closest('[hidden]')
-    ).at(-1) || roots.at(-1);
-    if (root) initializePage(root);
-  }
-
-  const observer = new MutationObserver(scanForPage);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  scanForPage();
+  new MutationObserver(schedule).observe(document.documentElement,{
+    childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','style','aria-hidden']
+  });
+  for(const event of ['hashchange','pageshow','resize','load'])window.addEventListener(event,schedule);
+  document.addEventListener('viewshow',schedule,true);
+  schedule();
 })();
-
 
 // Enhance only Jellyfin Enhanced's activity rows. Leave its filters and media links intact.
 (() => {
