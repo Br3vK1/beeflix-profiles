@@ -172,6 +172,29 @@
   let profileState = { userId: null, total: 0, reviews: [], stats: null, achievements: null };
   let activityState = { items: [], visibleCount: 50, total: 0, loading: false };
 
+  // Enhanced keeps historical events even after the original media is gone.
+  async function prerollIds(values) {
+    const excluded = new Set(['6878733611ee34d990d5407abaecc193']);
+    const ids = [...new Set(values.map(normalizeId).filter(id => /^[a-f0-9]{32}$/.test(id)))];
+    try {
+      for (let start = 0; start < ids.length; start += 200) {
+        const result = await ApiClient.ajax({
+          type: 'POST', url: ApiClient.getUrl('/BeeFlixProfiles/preroll-ids'),
+          data: JSON.stringify(ids.slice(start, start + 200)),
+          contentType: 'application/json', dataType: 'json'
+        });
+        result.forEach(id => excluded.add(normalizeId(id)));
+      }
+    } catch (error) {
+      console.warn('[BeeFlix Profiles] Using known intro exclusion only', error);
+    }
+    return excluded;
+  }
+
+  function activityItemId(entry) {
+    return normalizeId(entry.Item?.Id || entry.item?.id || entry.ItemId || entry.itemId);
+  }
+
   function normalizeId(value) {
     return String(value || '').replaceAll('-', '').toLocaleLowerCase();
   }
@@ -771,7 +794,9 @@
       if (requestId !== activityRequestSequence || activeView !== 'community') return;
       const enhancedItems = Array.isArray(data.items) ? data.items : [];
       const achievementItems = Array.isArray(beeFlixActivity.items) ? beeFlixActivity.items : [];
-      const page = enhancedItems.concat(achievementItems)
+      const hidden = await prerollIds(enhancedItems.map(activityItemId));
+      if (requestId !== activityRequestSequence || activeView !== 'community') return;
+      const page = enhancedItems.filter(entry => !hidden.has(activityItemId(entry))).concat(achievementItems)
         .sort((a, b) => Number(b.Timestamp || 0) - Number(a.Timestamp || 0))
         .slice(0, 200);
       activityState = {
@@ -944,7 +969,8 @@
     } catch (error) {
       console.debug('[BeeFlix Profiles] Played-library artwork pool unavailable; using activity and review history:', error);
     }
-    const candidates = [...new Set(ids.filter(id => /^[0-9a-f]{32}$/i.test(String(id))))];
+    const hidden = await prerollIds(ids);
+    const candidates = [...new Set(ids.map(normalizeId).filter(id => /^[0-9a-f]{32}$/.test(id) && !hidden.has(id)))];
     // Shuffle the complete candidate pool on every profile enrichment.
     for (let i = candidates.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -1314,10 +1340,13 @@
 
         Promise.all([activityPromise, achievementActivityPromise]).then(async ([activityData, achievementActivityData]) => {
           if (requestId !== profileRequestSequence) return;
-          const profileActivity = [
+          const events = [
             ...(Array.isArray(activityData.items) ? activityData.items : []),
             ...(Array.isArray(achievementActivityData.items) ? achievementActivityData.items : [])
-          ].filter(entry => normalizeId(entry.UserId || entry.userId) === normalizeId(id))
+          ].filter(entry => normalizeId(entry.UserId || entry.userId) === normalizeId(id));
+          const hidden = await prerollIds(events.map(activityItemId));
+          if (requestId !== profileRequestSequence) return;
+          const profileActivity = events.filter(entry => !hidden.has(activityItemId(entry)))
             .sort((a, b) => Number(b.Timestamp || b.timestamp || 0) - Number(a.Timestamp || a.timestamp || 0))
             .slice(0, 50);
           profileState = { ...profileState, activity: profileActivity };

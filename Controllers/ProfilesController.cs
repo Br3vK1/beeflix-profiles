@@ -36,6 +36,23 @@ public sealed class ProfilesController : ControllerBase
         _logger = logger;
     }
 
+    // Return only matching IDs supplied by the client, never filesystem paths.
+    [HttpPost("preroll-ids")]
+    public IActionResult GetPrerollIds([FromBody] Guid[] ids)
+    {
+        if (ids.Length > 200) return BadRequest();
+        var keys = ids.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (keys.Length == 0) return Ok(Array.Empty<string>());
+        var items = _libraryManager.GetItemsResult(new InternalItemsQuery
+        {
+            ItemIds = keys,
+            Recursive = true,
+            EnableTotalRecordCount = false
+        }).Items;
+        return Ok(items.Where(AchievementService.IsPreroll)
+            .Select(item => item.Id.ToString("N")).ToArray());
+    }
+
     [HttpGet("page")]
     public IActionResult GetProfilePage()
     {

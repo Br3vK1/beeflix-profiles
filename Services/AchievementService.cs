@@ -175,6 +175,10 @@ public sealed class AchievementService
             ?.Name;
     }
 
+    internal static bool IsPreroll(BaseItem item) =>
+        item.Id == Guid.Parse("6878733611ee34d990d5407abaecc193") ||
+        item.Path?.StartsWith("/media/prerolls/", StringComparison.Ordinal) == true;
+
     private int CountWatchedMovies(User user)
     {
         var query = new InternalItemsQuery(user)
@@ -186,7 +190,7 @@ public sealed class AchievementService
         };
 
         var movies = _library.GetItemsResult(query).Items
-            .Where(item => item is not null && item.IsVisible(user) && !item.IsVirtualItem)
+            .Where(item => item is not null && item.IsVisible(user) && !item.IsVirtualItem && !IsPreroll(item))
             .ToArray();
 
         if (movies.Length == 0) return 0;
