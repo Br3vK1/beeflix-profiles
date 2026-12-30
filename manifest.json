@@ -8,6 +8,14 @@
     "owner": "Br3vK1",
     "versions": [
       {
+        "version": "2.2.0.0",
+        "changelog": "Choose a personal profile banner from TMDB or Jellyfin. Browse artwork, enlarge previews and adjust desktop and mobile framing. Uses the existing Profiles TMDB key. Requires Jellyfin 12.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Br3vK1/beeflix-profiles/releases/download/v2.2.0.0/BeeFlixProfiles-jellyfin12.zip",
+        "checksum": "98448f4622f20cbd4dd1923aa5be5d70",
+        "timestamp": "2026-12-30T02:56:19.092Z"
+      },
+      {
         "version": "2.1.0.3",
         "changelog": "Fix a browser freeze when opening profiles from Enhanced Activity. Only the visible Community page controls navigation. Remove the old loading banner and rebind replaced pages. Requires Jellyfin 12.",
         "targetAbi": "12.0.0.0",
