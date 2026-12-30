@@ -1,8 +1,8 @@
-name: Publish BeeFlix Profiles 2.1.0.3
+name: Publish BeeFlix Profiles 2.2.0.0
 
 on:
   push:
-    branches: ["fix/activity-navigation-freeze"]
+    branches: ["feature/profile-banners-2.2"]
 
 permissions:
   contents: write
@@ -10,7 +10,7 @@ permissions:
 jobs:
   publish-preview:
     # Publishing is intentionally gated to one explicit commit message.
-    if: ${{ github.event.head_commit.message == 'Publish BeeFlix Profiles 2.1.0.3' }}
+    if: ${{ github.event.head_commit.message == 'Publish BeeFlix Profiles 2.2.0.0' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out tested source
@@ -34,7 +34,7 @@ jobs:
         run: dotnet restore BeeFlix.Profiles.csproj
 
       - name: Build and publish
-        run: dotnet publish BeeFlix.Profiles.csproj --configuration Release --output ./publish -p:Version="2.1.0.3" -p:AssemblyVersion="2.1.0.3" -p:FileVersion="2.1.0.3"
+        run: dotnet publish BeeFlix.Profiles.csproj --configuration Release --output ./publish -p:Version="2.2.0.0" -p:AssemblyVersion="2.2.0.0" -p:FileVersion="2.2.0.0"
 
       - name: Package plugin and calculate catalog checksum
         shell: bash
@@ -46,7 +46,7 @@ jobs:
           {
             "guid": "db13b58d-c0e2-4d13-a27a-9e6b8f3b4f21",
             "name": "BeeFlix Profiles",
-            "version": "2.1.0.3",
+            "version": "2.2.0.0",
             "targetAbi": "12.0.0.0"
           }
           EOF
@@ -56,16 +56,16 @@ jobs:
       - name: Publish and verify GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: v2.1.0.3
+          TAG_NAME: v2.2.0.0
         shell: bash
         run: |
           set -euo pipefail
           cat > release-notes.md <<'EOF'
-          Fix a browser freeze when opening profiles from Enhanced Activity. Only the visible Community page controls navigation. Remove the old loading banner and rebind replaced pages. Requires Jellyfin 12.
+          Choose a personal profile banner from TMDB or Jellyfin. Browse artwork, enlarge previews and adjust desktop and mobile framing. Uses the existing Profiles TMDB key. Requires Jellyfin 12.
           EOF
-          unzip -p BeeFlixProfiles-jellyfin12.zip meta.json | jq -e '.targetAbi == "12.0.0.0" and .version == "2.1.0.3"'
+          unzip -p BeeFlixProfiles-jellyfin12.zip meta.json | jq -e '.targetAbi == "12.0.0.0" and .version == "2.2.0.0"'
           unzip -t BeeFlixProfiles-jellyfin12.zip
-          gh release create "$TAG_NAME" ./BeeFlixProfiles-jellyfin12.zip --target "$GITHUB_SHA" --title "BeeFlix Profiles 2.1.0.3" --notes-file release-notes.md
+          gh release create "$TAG_NAME" ./BeeFlixProfiles-jellyfin12.zip --target "$GITHUB_SHA" --title "BeeFlix Profiles 2.2.0.0" --notes-file release-notes.md
           mkdir verify
           gh release download "$TAG_NAME" -p BeeFlixProfiles-jellyfin12.zip -D verify
           cmp BeeFlixProfiles-jellyfin12.zip verify/BeeFlixProfiles-jellyfin12.zip
@@ -86,14 +86,14 @@ jobs:
           const fs = require('fs');
           const file = 'manifest.json';
           const pluginGuid = 'db13b58d-c0e2-4d13-a27a-9e6b8f3b4f21';
-          const version = '2.1.0.3';
-          const releaseUrl = 'https://github.com/Br3vK1/beeflix-profiles/releases/download/v2.1.0.3/BeeFlixProfiles-jellyfin12.zip';
+          const version = '2.2.0.0';
+          const releaseUrl = 'https://github.com/Br3vK1/beeflix-profiles/releases/download/v2.2.0.0/BeeFlixProfiles-jellyfin12.zip';
           const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
           const plugin = manifest.find(p => p.guid === pluginGuid);
           if (!plugin) throw new Error('BeeFlix Profiles entry was not found in the plugin catalog.');
           const entry = {
             version,
-            changelog: 'Fix a browser freeze when opening profiles from Enhanced Activity. Only the visible Community page controls navigation. Remove the old loading banner and rebind replaced pages. Requires Jellyfin 12.',
+            changelog: 'Choose a personal profile banner from TMDB or Jellyfin. Browse artwork, enlarge previews and adjust desktop and mobile framing. Uses the existing Profiles TMDB key. Requires Jellyfin 12.',
             targetAbi: '12.0.0.0',
             sourceUrl: releaseUrl,
             checksum: process.env.PLUGIN_MD5,
@@ -113,5 +113,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.json
-          git commit -m "Add BeeFlix Profiles 2.1.0.3 to catalog"
+          git commit -m "Add BeeFlix Profiles 2.2.0.0 to catalog"
           git push origin HEAD:main
