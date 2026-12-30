@@ -13,13 +13,40 @@ internal sealed record ReviewMetadata(string Title,int? Year,string? Poster)
     private static readonly SemaphoreSlim[] Gates = Enumerable.Range(0,4).Select(_=>new SemaphoreSlim(1)).ToArray();
     private static readonly ConcurrentDictionary<string,DateTime> Retry = new();
     private static string Secret => Path.Combine(Plugin.Storage,"tmdb.key");
+    private static readonly ConcurrentDictionary<string,(DateTime Expiry,string[] Paths)> Galleries=new();
+    internal static async Task<string[]> Backdrops(string kind,int number,CancellationToken ct)
+    {
+        var key=kind+"/"+number;
+        if(!Configured) return [];
+        var gate=Gates[number%Gates.Length];
+        await gate.WaitAsync(ct);
+        try {
+            if(Galleries.TryGetValue(key,out var cached)&&cached.Expiry>DateTime.UtcNow) return cached.Paths;
+            var secret=(await File.ReadAllTextAsync(Secret,ct)).Trim();
+            if(!Valid(secret))return [];
+            var bearer=secret.Contains('.');
+            var url="https://api.themoviedb.org/3/"+key+"/images";
+            using var request=new HttpRequestMessage(HttpMethod.Get,bearer?url:url+"?api_key="+secret);
+            if(bearer)request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",secret);
+            using var response=await Client.SendAsync(request,ct);
+            response.EnsureSuccessStatusCode();
+            using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var paths=doc.RootElement.GetProperty("backdrops").EnumerateArray()
+                .Select(x=>x.GetProperty("file_path").GetString()??"")
+                .Where(x=>Regex.IsMatch(x,@"\A/[a-zA-Z0-9_-]{1,96}\.(jpg|png|webp)\z"))
+                .Distinct().ToArray();
+            if(Galleries.Count>=256)Galleries.Clear();
+            Galleries[key]=(DateTime.UtcNow.AddMinutes(30),paths);
+            return paths;
+        } finally {gate.Release();}
+    }
     internal static bool Configured => File.Exists(Secret);
     internal static bool Valid(string key) => Regex.IsMatch(key,@"\A(?:[a-fA-F0-9]{32}|[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+)\z") && key.Length<=4096;
     internal static void SetKey(string key)
     {
         if (key.Length==0) { if (Configured) File.Delete(Secret); }
         else Write(Secret,key);
-        Retry.Clear();
+        Retry.Clear(); Galleries.Clear();
     }
 
     private static void Write(string file,string data)

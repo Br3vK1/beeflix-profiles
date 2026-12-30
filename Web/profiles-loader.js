@@ -40,7 +40,7 @@
     }
     loading=true;
     const script=document.createElement('script');
-    script.src=window.ApiClient.getUrl('/BeeFlixProfiles/profiles.js?v=2.1.0.3');
+    script.src=window.ApiClient.getUrl('/BeeFlixProfiles/profiles.js?v=2.2.0.0');
     script.onload=()=>{loading=false;script.remove();if(!window.__bfMount213)error();schedule()};
     script.onerror=()=>{loading=false;script.remove();error();schedule()};
     document.head.appendChild(script);

@@ -22,6 +22,32 @@ public sealed partial class ProfilesController
             .DistinctBy(i=>i.Id).ToDictionary(i=>i.Id,i=>i.Name??"Untitled");
     }
 
+    private async Task<string[]> BannerImages(Guid viewerId,Guid itemId)
+    {
+        var user=_users.GetUserById(viewerId);
+        if(user is null || itemId==Guid.Empty)return [];
+        var item=_libraryManager.GetItemsResult(new InternalItemsQuery(user){
+            ItemIds=[itemId], IncludeItemTypes=[BaseItemKind.Movie,BaseItemKind.Series],
+            Recursive=true,EnableTotalRecordCount=false,IsVirtualItem=false
+        }).Items.FirstOrDefault(i=>i.Id==itemId && i.IsVisible(user) && !AchievementService.IsPreroll(i));
+        if(item?.ProviderIds==null || !item.ProviderIds.TryGetValue("Tmdb",out var value)
+            || !int.TryParse(value,out var number)||number<=0)return [];
+        var kind=item is MediaBrowser.Controller.Entities.TV.Series?"tv":"movie";
+        return await ReviewMetadata.Backdrops(kind,number,HttpContext.RequestAborted);
+    }
+
+    [HttpGet("backdrops/{itemId:guid}")]
+    public async Task<IActionResult> GetBannerImages(Guid itemId)
+    {
+        SetNoCacheHeaders();
+        var id=GetViewerId();
+        if(id==Guid.Empty)return Unauthorized();
+        if(Plugin.Instance?.Configuration.Enabled!=true)return NotFound();
+        try {
+            var paths=await BannerImages(id,itemId);
+            return Ok(new {paths,configured=ReviewMetadata.Configured});
+        } catch(Exception) { return StatusCode(503); }
+    }
     [HttpGet("users/{userId}/showcase")]
     public IActionResult ReadShowcase(string userId)
     {
@@ -37,7 +63,7 @@ public sealed partial class ProfilesController
             s=Plugin.Instance.Configuration.Showcases.FirstOrDefault(x=>x.Owner==id) ?? new Showcase { Layout=["favorites","taste","awards"] };
         var titles=ShowcaseMedia(viewerId,s);
         return Ok(new {
-            bio=s.Bio,backdropIndex=s.BackdropIndex,accent=s.Accent,focus=s.Focus,pins=s.Pins,layout=s.Layout,
+            bannerPath=titles.ContainsKey(s.Banner)?s.BannerPath:"",focusY=s.FocusY,bio=s.Bio,backdropIndex=s.BackdropIndex,accent=s.Accent,focus=s.Focus,pins=s.Pins,layout=s.Layout,
             banner=titles.ContainsKey(s.Banner)?s.Banner.ToString("N"):"",
             favorites=s.Favorites.Where(titles.ContainsKey).Select(i=>i.ToString("N")).ToArray(),
             titles=titles.ToDictionary(p=>p.Key.ToString("N"),p=>p.Value)
@@ -45,7 +71,7 @@ public sealed partial class ProfilesController
     }
 
     [HttpPost("showcase")]
-    public IActionResult WriteShowcase([FromBody] Showcase s)
+    public async Task<IActionResult> WriteShowcase([FromBody] Showcase s)
     {
         var plugin=Plugin.Instance;
         var id=GetViewerId();
@@ -56,10 +82,22 @@ public sealed partial class ProfilesController
             || s.Favorites.Distinct().Count()!=s.Favorites.Count || s.Pins is null || s.Pins.Count>3
             || s.Pins.Distinct().Count()!=s.Pins.Count || s.Layout is null || s.Layout.Count>3
             || s.Layout.Distinct().Count()!=s.Layout.Count || s.Layout.Any(k=>k is not ("favorites" or "taste" or "awards"))) return BadRequest();
+        if(s.FocusY is <0 or >100 || s.BannerPath is null || s.BannerPath.Length>110)return BadRequest();
+        if(s.Banner==Guid.Empty)s.BannerPath="";
         s.Owner=id;
         s.Bio=s.Bio.Trim();
         var visible=ShowcaseMedia(id,s);
         if(s.Favorites.Append(s.Banner).Any(i=>i!=Guid.Empty && !visible.ContainsKey(i))) return BadRequest();
+        if(s.BannerPath.Length>0){
+            bool unchanged;
+            lock(AchievementService.ConfigurationLock)
+                unchanged=plugin.Configuration.Showcases.Any(old=>old.Owner==id && old.Banner==s.Banner && old.BannerPath==s.BannerPath);
+            if(!unchanged){
+                try {
+                    if(!(await BannerImages(id,s.Banner)).Contains(s.BannerPath))return BadRequest();
+                } catch(Exception){return StatusCode(503);}
+            }
+        }
         lock(AchievementService.ConfigurationLock) {
             var cfg=plugin.Configuration;
             if(s.Pins.Any(pin=>!cfg.AchievementUnlocks.Any(a=>a.UserId==id.ToString("N") && a.AchievementId==pin))) return BadRequest();
